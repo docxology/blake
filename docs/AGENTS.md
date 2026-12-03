@@ -8,7 +8,8 @@ Keep workflow instructions here consistent with owning source definitions.
 the [style guide](style-guide.md) defines evidence and authoring conventions.
 Use source-linked schemas and API owners rather than copying incomplete class
 definitions into several guides. Current examples must identify their install
-profile, async context and input/output custody.
+profile, async context and input/output custody. Use the focused maintainer
+guide for the methods notes. [Method maintenance](methods/AGENTS.md)
 
 The files under [manuscript](manuscript/README.md) include retained paper inputs.
 Read their [authoring contract](manuscript/AGENTS.md) before editing. A guidance
