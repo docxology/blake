@@ -14,3 +14,5 @@ Applications supply the domain vocabulary, eligibility policy and contextual
 decisions. A shared calculation or selected workload does not adjudicate a
 literary mention. [Verification](../verification.md) records installed SDK and
 optional-stack checks separately from manuscript and scientific acceptance.
+Use the maintainer guide to find the implementation and focused checks for
+each note. [Method maintenance](AGENTS.md)
