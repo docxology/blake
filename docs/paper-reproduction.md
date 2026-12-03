@@ -27,7 +27,8 @@ cd "$TEMPLATE_ROOT"
 uv run --no-sync python "$project/manuscript_tools/stage_published_reader.py" \
   --template-root "$TEMPLATE_ROOT" --archive "$ZIP" \
   --archive-sha256 95114e666f15130d2bf2b97044e0c2f4dd6a0fdfcb39142e31b9fad36c94a94e
-uv run --no-sync python scripts/pipeline/stage_03_render.py --project working/blake
+uv run --no-sync python scripts/pipeline/stage_03_render.py \
+  --project working/blake --skip-manuscript-hydration
 uv run --no-sync python scripts/pipeline/stage_04_validate.py --project working/blake
 ~~~
 
@@ -35,7 +36,9 @@ The staging command verifies the ZIP against the release record, verifies every
 archive member and compares the numbered sources and support files with
 `docs/manuscript/`. It hydrates the canonical sections with the deposited
 variables, stages the approved aggregate graphics and generated cover, and
-records the retained text values for render validation. The build writes
+records the retained text values for render validation. After staging succeeds,
+`--skip-manuscript-hydration` tells Stage 03 to render the sources already
+prepared from the public archive. The build writes
 `output/pdf/blake_combined.pdf`, `output/web/index.html` and validation reports
 under the Blake worktree. This reader uses the shared Template styling. The
 deposited edition and its native renderer below define the released typography,
