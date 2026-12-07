@@ -1,5 +1,7 @@
 # Blake Corpus Analysis Platform
 
+**Publication:** Blake Corpus Analysis Platform — Daniel Ari Friedman. Archived on Zenodo: [10.5281/zenodo.23601681](https://doi.org/10.5281/zenodo.23601681) · [Cite this work](CITATION.cff)
+
 - [Quick start](docs/quickstart.md) for local use
 - [Documentation index](docs/README.md) and [current status](docs/PROJECT_STATUS.md)
 - [Verification](docs/verification.md) for the supported checks and their scope
