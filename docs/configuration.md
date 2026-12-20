@@ -91,7 +91,7 @@ Explicit evidence selection is recorded; it does not rename a historical produce
 
 `TMPDIR`, outer-shell `TMPPREFIX`, `UV_CACHE_DIR`, `UV_PROJECT_ENVIRONMENT`,
 `UV_PYTHON` and `UV_LINK_MODE=copy` are storage/toolchain bindings. In managed
-GitVault work they must select the mounted external workspace and appropriate
+workspace work they must select the mounted external workspace and appropriate
 project interpreter. Verify both Python prefixes before source work. These
 bindings are not undocumented `CorpusConfig` fields.
 

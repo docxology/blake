@@ -21,7 +21,7 @@ OpenCV and Pillow belong to the optional Python 3.11 stack. Dependency-light
 these engines. Do not add model initialization to generic evidence imports.
 Use bounded numerical/image fixtures for changed algorithms; use the real
 declared model smoke only when the change needs it. Coordinate heavyweight
-inference and keep caches, temporary images and result epochs on GitVault.
+inference and keep caches, temporary images and result epochs in the selected workspace.
 
 New domain interpretations and manuscript claims belong in application repos.
 Keep acquisition provenance, saved-result producer identity, runtime
