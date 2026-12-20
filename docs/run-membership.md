@@ -30,7 +30,7 @@ uv run python scripts/audit_manuscript_membership.py \
   --output /unused/membership-audit.json
 ```
 
-In managed GitVault work, execute through the qualified offline test workflow
+In managed workspace work, execute through the qualified offline test workflow
 with a bounded intent and output in its supervised namespace. The output name
 must be unused; the CLI preserves an occupied file. Omit `--output` to print
 the JSON. A source-only public checkout cannot verify the private files merely

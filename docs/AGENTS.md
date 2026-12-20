@@ -19,5 +19,5 @@ Preserve historical source copies, receipts, failed attempts and reading ceiling
 For a documentation-only change, check links/anchors/case, command names,
 signatures, example inputs and exact evidence claims. Exercise a refusing
 control for a validator; do not replay unrelated heavy suites or model/native
-campaigns to qualify prose. Keep raw task receipts on GitVault outside the
+campaigns to qualify prose. Keep raw task receipts in the selected workspace outside the
 tracked source tree. No MkDocs build is configured in this repository.

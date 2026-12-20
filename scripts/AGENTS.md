@@ -18,7 +18,7 @@ Technical specification for the blake repo's maintenance scripts.
 - Read the [repository contract](../AGENTS.md), [style guide](../docs/style-guide.md)
   and [reproduction workflow](../docs/manuscript/08_reproducibility.md). The human
   overview is [README.md](README.md). Keep source, runtime prefixes, output epochs,
-  caches and temporary files on mounted GitVault under supported admission.
+  caches and temporary files in the selected workspace under supported admission.
 
 ## Script Inventory
 

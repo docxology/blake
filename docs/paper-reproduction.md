@@ -46,7 +46,7 @@ responsive article stylesheet, pagination and artifact hashes.
 
 ## Prepare an external replay epoch
 
-Extract the archive into a new directory on mounted GitVault. Preserve the
+Extract the archive into a new directory in the selected workspace. Preserve the
 archive and every previous output. The bundle verifier checks all declared
 member bytes and rejects a changed input. The native adapter rejects an occupied
 output epoch before invoking a writer.
@@ -55,7 +55,7 @@ Select the exact `docxology/template` source commit
 `efce6d6f5b3c4e8e2bbf92d8250855a0a9389ae8` and its compatible locked external
 Python **3.14** rendering environment. Set `TEMPLATE_ROOT` and `TEMPLATE_ENV`
 to those already qualified selections; do not replace another owner's binding
-or environment. Keep `TMPDIR`, caches and both Python prefixes on GitVault, and
+or environment. Keep `TMPDIR`, caches and both Python prefixes in the selected workspace, and
 use the supported repository/common-store admission for the actual run.
 
 From the extracted archive root:

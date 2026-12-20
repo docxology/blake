@@ -24,7 +24,7 @@ application evidence instead of an internal SQLite layout.
 
 ## Preserve evidence and working custody
 
-- Follow the mounted GitVault contract and supported repository/common-store
+- Follow the repository’s ownership and common-store
   lease. Keep source, environments, caches and temporary files external; verify
   both Python prefixes. Preserve peer work and existing output epochs.
 - Use caller-held pins and explicit schema conversion. Retain original source
