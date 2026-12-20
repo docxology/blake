@@ -23,5 +23,5 @@ binding are qualified separately; no historical machine path selects them.
   examples, not corpus measurements.
 - Figure/hydration commands and the separate pinned template API belong to the
   reproduction workflow. Strict hydration rejects unknown or empty used tokens.
-  Use mounted GitVault, external runtime prefixes/TMP/caches and a fresh accounted
+  Use approved project storage, external runtime prefixes/TMP/caches and a fresh accounted
   output epoch; retain previous outputs and failures.

@@ -23,7 +23,7 @@ for applications instead of internal SQLite layouts.
 Choose a scoped test lane from the verification guide. A changed provider needs
 real local HTTP and invalid/missing-response controls; changed saved data needs
 real SQLite/file round trips. A quick fixture run is a separate bounded
-operation in a new GitVault data/output epoch, not routine proof of live corpus
+operation in a new workspace data/output epoch, not routine proof of live corpus
 coverage. Never rerun acquisition, recovery or native production merely to
 check documentation. Keep all inputs, caches, temporary files, result epochs
-and failed attempts on GitVault under supported leases.
+and failed attempts in the selected workspace under the agreed ownership controls.
