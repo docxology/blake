@@ -43,7 +43,7 @@ Current methods and optional-stack installations require Python 3.11 or newer;
 the qualified local default is 3.11.17. Retained Python 3.9 wheel results belong
 to their original source and metadata. Use [verification](verification.md) as the
 runtime authority before selecting an interpreter or broadening a gate. In managed
-GitVault work, use supported admission, external caches/TMP and both external
+workspace work, use supported admission, external caches/TMP and both external
 Python prefixes. A package-index installation selects the version available
 there; it does not select the current Git source.
 

@@ -1,7 +1,7 @@
 # Current status and scoped next work
 
 Status date: 6 November 2026. This index separates the retained release from
-current repository maintenance and future research. GitVault is the working
+current repository maintenance and future research. The project workspace is the working
 collection; reference mirrors do not contain local unpublished research.
 
 ## Current optional-stack maintenance
@@ -62,7 +62,7 @@ The 0.5.0 publication uses the already approved PDF without rerendering.
 The preceding 0.4.0 deposit and two expired credential requests remain historical
 evidence. [Publication facts](../publication.json) identify the new edition.
 Final source/render/delivery receipts for this wave are retained under
-`Local/blake-manuscript-advance-20261101T212248Z/` on GitVault.
+`Local/blake-manuscript-advance-20261101T212248Z/` in the selected workspace.
 
 The independent final correction review inspected all 94 current pages and the
 responsive HTML, accepting this bounded working draft with limitations. The
