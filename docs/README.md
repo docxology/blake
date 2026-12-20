@@ -11,7 +11,7 @@ documentation map; [index.md](index.md) is a short entry point.
 |---|---|
 | Portable corpus and an independent research application | [Application contract](applications.md) and [shared methods](shared-methods.md) |
 | Matching profiles, statistics, proximity, annotations, hierarchy, review planning or interval support | [Shared APIs](shared-methods.md), [composition](methods/composition.md), [review planning](methods/review-planning.md) and [intervals](methods/intervals.md) |
-| Source acquisition, local corpus analysis, GUI or API | [User guide](user-guide.md), [configuration](configuration.md) and [API reference](api-reference.md) |
+| Source acquisition, local corpus analysis, GUI or API | [User guide](user-guide.md), [configuration](configuration.md) and [interface index](api/README.md) |
 | Recovery, source-bound search and an offline workspace | [Local evidence methods](methods.md) and [text search](text-search.md) |
 | Extend the implementation | [Developer guide](developer-guide.md), [architecture](ARCHITECTURE.md) and [technical specification](spec.md) |
 | Dashboard component design | [Design contract](DESIGN.md) |
@@ -67,6 +67,7 @@ operating instructions belong in the workflow guides above.
 | [Workflow guides](guides/README.md) | Acquisition and terminal interface |
 | [Method notes](methods/README.md) | Focused reusable-method contracts |
 | [Visualization brief](visualization-publication-brief.md) | Figure registry, intended encodings and QA requirements |
+| [Documentation artwork](assets/README.md) | The architecture SVG and the separate manuscript asset inventory |
 | [Source leads](source-leads.json) | Manual-review candidates, with no acquired-evidence credit |
 | [Scholarship gap review](online-scholarship-gap-review.md) | Dated discovery and evidence-gaps note |
 | [Publication consistency review](publication-consistency-review.md) | Historical discrepancy and current-run distinction |
