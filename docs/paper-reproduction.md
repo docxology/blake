@@ -60,6 +60,13 @@ adds the bibliography command to the generated TeX. The
 select Pandoc’s natbib mode for PDF and citeproc for HTML. The TeX compilation
 step runs BibTeX for the PDF.
 
+For citations to Kendal Crawford and Michelle Levy’s “The William Blake
+Archive,” use *RIDE*, issue 5, 3 February 2017, DOI
+[10.18716/ride.a.5.5](https://doi.org/10.18716/ride.a.5.5). The
+[publisher’s issue index](https://ride.i-d-e.de/issues/issue-5/) identifies
+issue 5. This correction is for readers citing the review. The deposited
+bibliography retains its exact bytes.
+
 ## Prepare an external replay epoch
 
 Extract the archive into a new directory in the selected workspace. Preserve the
