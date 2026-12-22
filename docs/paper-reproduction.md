@@ -44,6 +44,22 @@ under the Blake worktree. This reader uses the shared Template styling. The
 deposited edition and its native renderer below define the released typography,
 responsive article stylesheet, pagination and artifact hashes.
 
+### Bibliography and archive integrity
+
+The [reader staging script](../manuscript_tools/stage_published_reader.py)
+compares `docs/manuscript/references.bib` byte for byte with
+`paper/docs/manuscript/references.bib` in the release ZIP. Even a comment-only
+edit to the checkout’s bibliography makes this reader staging command fail.
+Use a checkout whose manuscript inputs match the deposit. Qualify edits to
+those inputs in a separate source and render epoch.
+
+For this pinned reader, the [Template bibliography resolver](https://github.com/docxology/template/blob/87704feae0a4490ef7dad9c931d268e8c30273c2/infrastructure/rendering/_bibliography.py)
+discovers the staged BibTeX file. The [combined PDF bibliography helper](https://github.com/docxology/template/blob/87704feae0a4490ef7dad9c931d268e8c30273c2/infrastructure/rendering/_pdf_combined_bibliography.py)
+adds the bibliography command to the generated TeX. The
+[combined render commands](https://github.com/docxology/template/blob/87704feae0a4490ef7dad9c931d268e8c30273c2/infrastructure/rendering/combined_native_commands.py)
+select Pandoc’s natbib mode for PDF and citeproc for HTML. The TeX compilation
+step runs BibTeX for the PDF.
+
 ## Prepare an external replay epoch
 
 Extract the archive into a new directory in the selected workspace. Preserve the
