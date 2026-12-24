@@ -22,6 +22,7 @@ import click
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .text_search.models import Passage, SearchError
+from .methods.storage import contains_symlink
 from .version import __version__
 
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
@@ -96,7 +97,7 @@ def _sha256(raw: bytes) -> str:
 
 def _check_path(path: Path) -> None:
     """Refuse symlink ancestors while allowing user-selected relative roots."""
-    if any(p.is_symlink() for p in (path, *path.parents)):
+    if contains_symlink(path):
         raise ApplicationError("unsafe_path", str(path))
 
 

@@ -1,5 +1,7 @@
 """Run publication, corruption and producer sensitivity on real files."""
 
+import shutil
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -75,3 +77,14 @@ def test_producer_sensitivity_real_sources(tmp_path, monkeypatch):
     assert source_binding_sha256(bindings) != before
     with pytest.raises(ValueError, match="duplicate producer source"):
         source_binding_sha256(bindings * 2)
+
+
+def test_reserve_accepts_platform_temp_aliases():
+    """Default macOS TMPDIR (/var -> private/var) can still reserve a run."""
+    root = Path(tempfile.mkdtemp())
+    try:
+        target = root / "run"
+        reserve(target)
+        assert target.is_dir()
+    finally:
+        shutil.rmtree(root)

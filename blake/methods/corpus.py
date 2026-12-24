@@ -24,7 +24,7 @@ from .models import (
 from .models import (
     ProjectionPassage as Passage,
 )
-from .storage import digest, publish_projection, safe_path, verify_file
+from .storage import contains_symlink, digest, publish_projection, safe_path, verify_file
 
 ROWS: Final = TypeAdapter(tuple[tuple[str, str, str], ...])
 
@@ -59,7 +59,7 @@ def import_corpus(data_root: Path, destination: Path, pin: CorpusPin) -> ImportR
         raise ResearchError("overlapping_roots", str(target))
     if destination.exists():
         raise ResearchError("occupied_output", str(destination))
-    if any(p.is_symlink() for p in (destination, *destination.parents)):
+    if contains_symlink(destination):
         raise ResearchError("symlink_output", str(destination))
     capture = safe_path(data_root, "recovery/manifest.json")
     metadata = safe_path(

@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import tempfile
 
+from ..methods.storage import linked_between
+
 
 def store_imported_text(data_dir: Path, text: str) -> Path:
     payload = text.encode("utf-8")
@@ -13,7 +15,7 @@ def store_imported_text(data_dir: Path, text: str) -> Path:
         / "texts"
         / ("imported-" + hashlib.sha256(payload).hexdigest() + ".txt")
     )
-    if any(part.is_symlink() for part in (path, *path.parents)):
+    if linked_between(data_dir, path):
         raise ValueError("Imported text storage must not contain a symlink")
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():

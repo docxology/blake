@@ -1,10 +1,13 @@
 import errno
 import hashlib
 import os
+import shutil
 import sys
 import subprocess
+import tempfile
 import json
 import sqlite3
+from pathlib import Path
 import pytest
 from blake.methods.corpus import import_corpus, load_import, read_passages
 from blake.methods.models import (
@@ -599,3 +602,31 @@ def test_copy_after_anchor_swap_keeps_original_inode_destination(tmp_path):
     assert (held / "payload").read_bytes() == source.read_bytes()
     assert (held / "payload").stat().st_ino != source.stat().st_ino
     assert [p.name for p in held.iterdir()] == ["payload"]
+
+
+def test_publication_accepts_platform_temp_aliases():
+    """Default macOS TMPDIR (/var -> private/var) must not reject contained writes."""
+    directory = Path(tempfile.mkdtemp())
+    try:
+        publish_bytes(directory / "result.json", b"{}")
+        write_new(directory / "note.txt", "ok")
+        assert (directory / "result.json").read_bytes() == b"{}"
+        assert safe_path(directory, "note.txt") == directory / "note.txt"
+    finally:
+        shutil.rmtree(directory)
+
+
+def test_publication_refuses_symlink_inside_declared_tree():
+    directory = Path(tempfile.mkdtemp())
+    try:
+        real = directory / "real"
+        real.mkdir()
+        alias = directory / "alias"
+        alias.symlink_to(real, target_is_directory=True)
+        with pytest.raises(ResearchError, match="symlink_output"):
+            publish_bytes(alias / "result.json", b"{}")
+        assert not (real / "result.json").exists()
+        with pytest.raises(ResearchError, match="symlink_input"):
+            safe_path(directory, "alias/result.json")
+    finally:
+        shutil.rmtree(directory)

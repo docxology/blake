@@ -18,6 +18,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
+from .methods.storage import linked_between
 from .recovery_models import MAX_MEMBER_BYTES, RecoveryError, FileReceipt
 
 
@@ -39,9 +40,7 @@ def _safe_path(root: Path, relative: str) -> Path:
     path = root / relative
     if not path.resolve().is_relative_to(root.resolve()):
         raise RecoveryError(f"Recovery path escapes storage: {relative}")
-    if any(
-        parent.is_symlink() for parent in (path, *path.parents) if parent != root.parent
-    ):
+    if linked_between(root, path):
         raise RecoveryError(f"Symlink in recovery path: {relative}")
     return path
 

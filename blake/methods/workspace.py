@@ -25,7 +25,7 @@ from .corpus import load_import
 from .models import ProjectionCorpusPin as CorpusPin
 from .models import ProjectionPassage as Passage
 from .models import ResearchError
-from .storage import digest, write_new
+from .storage import contains_symlink, digest, write_new
 
 RESOURCE_NAMES: Final = ("corpus-search.html", "corpus-search.css", "corpus-search.js")
 SEMANTICS: Final = (
@@ -95,10 +95,7 @@ class WorkspaceBranding:
 
 def _validate_output(output: Path, private_output_root: Path) -> None:
     """Reject unsafe or occupied destinations before consuming source bytes."""
-    if any(
-        path.is_symlink()
-        for path in (output, *output.parents, private_output_root, *private_output_root.parents)
-    ):
+    if contains_symlink(output) or contains_symlink(private_output_root):
         raise ResearchError("symlink_output", str(output))
     if ".." in output.parts or not output.absolute().is_relative_to(private_output_root.absolute()):
         raise ResearchError("private_output_required", str(private_output_root))
