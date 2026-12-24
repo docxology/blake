@@ -3,9 +3,12 @@ import json
 import zipfile
 from pathlib import Path
 
+import pytest
+
 from blake import __version__
 from blake.corpus.public_release import (
     PublicReleaseAsset,
+    _content_leak_reason,
     _rights_gate_violations,
     write_public_release_package,
     write_public_release_preflight,
@@ -240,6 +243,53 @@ def test_content_leak_absolute_home_path_excluded(tmp_path):
         excluded["analysis_output/reports/leaky_report.json"]["matched_rule"]
         == "content-leak-scan"
     )
+
+
+@pytest.mark.parametrize(
+    "leak",
+    [
+        "/" + "Volumes/GitVault/Username/project/file.json",
+        "/" + "private/var/folders/ab/project/file.json",
+        "/" + "tmp/blake/output/file.json",
+        "D:" + "\\Users\\someone\\project\\file.json",
+    ],
+)
+def test_content_leak_common_absolute_roots_excluded(tmp_path, leak):
+    """Absolute paths beyond /Users, /home and /root must not enter the bundle."""
+    _seed_public_release_fixture(tmp_path)
+    _write_file(
+        tmp_path / "analysis_output" / "reports" / "leaky_report.json",
+        json.dumps({"path": leak}),
+    )
+
+    report = write_public_release_preflight(
+        tmp_path,
+        output_dir=tmp_path / "analysis_output",
+        data_dir=tmp_path / "blake_data",
+        release_dir=tmp_path / "analysis_output" / "releases" / "public_release",
+    )
+
+    excluded = {a["source_path"]: a for a in report["manifest"]["excluded_assets"]}
+    assert (
+        excluded["analysis_output/reports/leaky_report.json"]["matched_rule"]
+        == "content-leak-scan"
+    )
+
+
+def test_content_leak_matches_caller_project_root_prefix(tmp_path):
+    source = tmp_path / "artifact.json"
+    source.write_text(
+        json.dumps({"path": "/" + "srv/blake-checkout/output/cover.png"}),
+        encoding="utf-8",
+    )
+
+    reason = _content_leak_reason(
+        Path("analysis_output/reports/artifact.json"),
+        source,
+        host_roots=(Path("/" + "srv/blake-checkout"),),
+    )
+
+    assert reason == "contains an absolute local filesystem path (home-directory leak)"
 
 
 def test_content_leak_large_text_payload_excluded(tmp_path):

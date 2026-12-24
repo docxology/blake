@@ -95,6 +95,49 @@ class TestBlakeCLI:
             tmp_path / "out" / "visualizations" / "dataset_statistics.json"
         ).exists()
 
+    def test_corpus_run_error_summary_exits_nonzero(
+        self, runner, monkeypatch, tmp_path
+    ):
+        from datetime import datetime
+
+        from blake.corpus.models import CorpusRunSummary, PhaseResult
+
+        now = datetime.now()
+        summary = CorpusRunSummary(
+            run_id="run-1",
+            status="error",
+            started_at=now,
+            ended_at=now,
+            duration_seconds=0.0,
+            phases=[PhaseResult(name="export", status="error", message="boom")],
+            manifest_path=tmp_path / "out" / "corpus_manifest.json",
+            output_dir=tmp_path / "out",
+        )
+
+        class FakeCorpus:
+            data_dir = tmp_path / "data"
+            output_dir = tmp_path / "out"
+
+            async def run(self, config):
+                return summary
+
+        monkeypatch.setattr("blake.cli._corpus", lambda *args, **kwargs: FakeCorpus())
+        result = runner.invoke(
+            cli,
+            [
+                "--data-dir",
+                str(tmp_path / "data"),
+                "--output-dir",
+                str(tmp_path / "out"),
+                "corpus",
+                "run",
+            ],
+        )
+
+        assert result.exit_code != 0
+        assert "export" in result.output
+        assert "boom" in result.output
+
     def test_corpus_run_accepts_archive_all_image_flags(self, runner, tmp_path):
         result = runner.invoke(
             cli,

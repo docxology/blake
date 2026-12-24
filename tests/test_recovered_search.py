@@ -166,6 +166,25 @@ def test_cli_private_entry_point_builds_queries_and_refuses_generic_rebuild(
     assert conflict.exit_code != 0
 
 
+@pytest.mark.parametrize("subcommand", ["query", "coverage", "suite"])
+def test_recovered_subcommand_help_does_not_open_snapshot(
+    tmp_path: Path, subcommand: str
+) -> None:
+    runner = CliRunner()
+    result = runner.invoke(
+        main,
+        [
+            "--data-dir",
+            str(tmp_path / "absent"),
+            "--recovered",
+            subcommand,
+            "--help",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "Usage:" in result.output
+
+
 def test_empty_erdman_page_is_retained_but_not_counted_as_searchable(
     tmp_path: Path,
 ) -> None:

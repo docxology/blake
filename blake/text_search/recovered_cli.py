@@ -14,7 +14,7 @@ from .index import PassageIndex
 from .models import SearchResult
 
 if TYPE_CHECKING:
-    from .recovered import RecoveredSearchManifest
+    from .recovered import RecoveredSearch, RecoveredSearchManifest
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,32 @@ class SearchSession:
     index: PassageIndex
     data_dir: Path
     snapshot: RecoveredSearchManifest | None = None
+
+
+@dataclass
+class LazySearchSession:
+    """Open the private recovered snapshot only when a command needs it."""
+
+    data_dir: Path
+    _recovered: RecoveredSearch | None = None
+
+    def _open(self) -> RecoveredSearch:
+        if self._recovered is None:
+            from .recovered import open_recovered_search
+
+            try:
+                self._recovered = open_recovered_search(self.data_dir)
+            except (OSError, sqlite3.Error, ValueError) as exc:
+                raise click.ClickException(str(exc)) from exc
+        return self._recovered
+
+    @property
+    def index(self) -> PassageIndex:
+        return self._open().index
+
+    @property
+    def snapshot(self) -> RecoveredSearchManifest | None:
+        return self._open().manifest
 
 
 def query_payload(result: SearchResult, *, private: bool) -> dict[str, object]:

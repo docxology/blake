@@ -382,7 +382,9 @@ def validate_manuscript_tokens(source: Path, variables: dict[str, str]) -> None:
         token
         for path in source.glob("*.md")
         if path.name not in excluded
-        for token in re.findall(r"\{\{([A-Z][A-Z0-9_]*)\}\}", path.read_text())
+        for token in re.findall(
+            r"\{\{([A-Z][A-Z0-9_]*)\}\}", path.read_text(encoding="utf-8")
+        )
     }
     unresolved = {key for key in used if not variables.get(key)}
     if unresolved:

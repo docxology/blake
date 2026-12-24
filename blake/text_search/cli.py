@@ -16,7 +16,12 @@ from .index import PassageIndex, read_passages
 from .models import Query, SearchError, SearchMode, SearchScope
 from .normalize import NORMALIZATION
 from .vocabulary import concepts
-from .recovered_cli import SearchSession, build_recovered, query_payload
+from .recovered_cli import (
+    LazySearchSession,
+    SearchSession,
+    build_recovered,
+    query_payload,
+)
 
 RESEARCH_WORDS = (
     "state",
@@ -70,13 +75,7 @@ def main(
         raise click.UsageError("Choose either --index or --recovered")
     ctx.meta["explicit_index"] = index is not None
     if recovered and ctx.invoked_subcommand != "build-recovered":
-        from .recovered import open_recovered_search
-
-        try:
-            snapshot = open_recovered_search(data_dir)
-        except (OSError, sqlite3.Error, ValueError) as exc:
-            raise click.ClickException(str(exc)) from exc
-        ctx.obj = SearchSession(snapshot.index, data_dir, snapshot.manifest)
+        ctx.obj = LazySearchSession(data_dir)
     else:
         ctx.obj = SearchSession(
             PassageIndex(index or Path("blake_data/search/passages.sqlite")), data_dir

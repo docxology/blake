@@ -65,3 +65,43 @@ def test_truncated_jpeg_refuses_validation_without_rewriting_input(
         ImageDownloader._validate_image(path)
 
     assert path.read_bytes() == truncated
+
+
+@pytest.mark.asyncio
+async def test_dominant_colors_are_deterministic_and_isolate_global_rngs(
+    tmp_path: Path,
+) -> None:
+    import random
+
+    from blake.analysis.visual_analysis import VisualAnalyzer
+
+    values = np.arange(120 * 100, dtype=np.int32).reshape(100, 120)
+    image = np.stack(
+        [
+            (values % 256).astype(np.uint8),
+            ((values * 3) % 256).astype(np.uint8),
+            ((values * 7) % 256).astype(np.uint8),
+        ],
+        axis=-1,
+    )
+    random.seed(12345)
+    np.random.seed(12345)
+    python_state = random.getstate()
+    numpy_state = np.random.get_state()
+
+    analyzer = VisualAnalyzer()
+    analyzer_first = await analyzer._extract_dominant_colors(image)
+    analyzer_second = await analyzer._extract_dominant_colors(image)
+    downloader = ImageDownloader(tmp_path / "data")
+    downloader_first = downloader._extract_dominant_colors(image)
+    downloader_second = downloader._extract_dominant_colors(image)
+
+    assert analyzer_first
+    assert analyzer_first == analyzer_second
+    assert downloader_first
+    assert downloader_first == downloader_second
+    assert random.getstate() == python_state
+    after = np.random.get_state()
+    assert after[0] == numpy_state[0]
+    np.testing.assert_array_equal(after[1], numpy_state[1])
+    assert after[2:] == numpy_state[2:]

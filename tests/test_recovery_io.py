@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -56,6 +59,28 @@ def test_erdman_when_empty_duplicate_or_malformed_refuses(
 ) -> None:
     with pytest.raises((RecoveryError, ValidationError)):
         extract_erdman(tmp_path, json.dumps(pages).encode())
+
+
+def test_primary_ids_reads_packaged_ledger_as_utf8_under_ascii_locale():
+    env = {
+        **os.environ,
+        "LC_ALL": "C",
+        "LANG": "C",
+        "PYTHONUTF8": "0",
+    }
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from blake.recovery_text import _primary_ids; print(len(_primary_ids()))",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert int(result.stdout) > 0
 
 
 def test_fetch_when_real_http_succeeds_retains_exact_bytes(tmp_path: Path) -> None:

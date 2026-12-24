@@ -320,6 +320,14 @@ def corpus_run(
     except Exception as e:
         click.echo(f"Error running corpus pipeline: {e}", err=True)
         raise click.Abort()
+    if summary.status == "error":
+        failed = [
+            f"{phase.name}: {phase.message or '; '.join(phase.errors) or 'failed'}"
+            for phase in summary.phases
+            if phase.status == "error"
+        ]
+        detail = "; ".join(failed) if failed else "unknown phase failed"
+        raise click.ClickException(f"Corpus run failed: {detail}")
 
 
 @corpus.command("status", help="Inspect local corpus status and target coverage.")

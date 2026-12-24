@@ -72,7 +72,9 @@ def prepare_analysis_epoch(project_root: Path, destination: str) -> Path:
             "images_copied": False,
             "source_corpus_modified": False,
         }
-        (stage / "epoch-inputs.json").write_text(json.dumps(payload, indent=2))
+        (stage / "epoch-inputs.json").write_text(
+            json.dumps(payload, indent=2), encoding="utf-8"
+        )
         if target.exists():
             raise ValueError("Analysis destination became occupied")
         os.rename(stage, target)
