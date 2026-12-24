@@ -26,6 +26,7 @@ except ImportError:
 
 from ..models import BlakeWork, BlakeImage, BlakeMetadata, WorkType, SourceType, LicenseType
 from ..exceptions import DownloadError
+from ..methods.storage import linked_between
 
 logger = logging.getLogger(__name__)
 
@@ -307,7 +308,7 @@ class ImageDownloader:
     def _check_image_path(self, path: Path) -> None:
         """Refuse symlinked image storage before decoding or writing source bytes."""
         absolute = path.absolute()
-        if any(parent.is_symlink() for parent in (absolute, *absolute.parents)):
+        if linked_between(self.data_dir.absolute(), absolute):
             raise ValueError(f"Symlink in image storage: {path}")
         if not absolute.resolve().is_relative_to(self.images_dir.absolute().resolve()):
             raise ValueError(f"Path is outside image storage: {path}")

@@ -14,6 +14,7 @@ from typing import Any, Iterable
 from packaging.version import Version
 
 from .. import __affiliation__, __author__, __email__, __orcid__, __version__
+from ..methods.storage import contains_symlink
 from ..recovery_io import _safe_path
 from .evidence_acquisition import (
     FALLBACK_VALIDATION_DIR,
@@ -1268,7 +1269,7 @@ def _protected_release_roots(project_root: Path, data_dir: Path) -> list[Path]:
 def _admit_analysis_root(project_root: Path, output_dir: Path, data_dir: Path) -> None:
     """Do not relabel captured data or project sources as analytical output."""
     selected = output_dir.absolute()
-    if any(part.is_symlink() for part in (selected, *selected.parents)):
+    if contains_symlink(selected):
         raise ValueError("Symlink in selected analytical root")
     selected = selected.resolve()
     if selected.exists() and not selected.is_dir():
@@ -1295,7 +1296,7 @@ def _admit_release_destination(
         raise FileExistsError(
             "Release destination is occupied; choose a new, unused --release-dir"
         )
-    if any(part.is_symlink() for part in (selected, *selected.parents)):
+    if contains_symlink(selected):
         raise ValueError("Symlink in release destination")
     selected = selected.resolve()
     protected = _protected_release_roots(project_root, data_dir)

@@ -3,27 +3,82 @@ Command-line interface for Blake package.
 """
 
 import asyncio
+import importlib
 import click
 from pathlib import Path
 import logging
 import json
 
 from . import __version__
-from .corpus import BlakeCorpus, CorpusConfig
-from .corpus.evidence_acquisition import acquire_from_audit
-from .corpus.public_release import (
-    write_public_release_package,
-    write_public_release_preflight,
-)
-from .corpus.release_preflight import write_private_release_preflight
-from .corpus.source_audit import provider_reason_code
-from .recovery_commands import backup_command, recover_command, register_command, restore_command, verify_backup_command, verify_command
 
 # Configure logging
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
+
+_CORPUS_HINT = (
+    "This Blake command requires the optional corpus dependencies. "
+    "Install them with: pip install 'blake[full]'."
+)
+_RECOVERY_HINT = (
+    "The recovery commands require the optional recovery dependencies. "
+    "Install them with: pip install 'blake[recovery]'."
+)
+
+
+def _optional_import(module: str, name: str, hint: str = _CORPUS_HINT):
+    """Import an optional full-stack symbol on first use with an actionable hint."""
+    existing = globals().get(name)
+    if existing is not None:
+        return existing
+    try:
+        imported = importlib.import_module(module, package=__package__)
+    except ImportError as exc:
+        raise click.ClickException(hint) from exc
+    return getattr(imported, name)
+
+
+_LAZY_ATTRIBUTES = {
+    "BlakeCorpus": (".corpus", "BlakeCorpus"),
+    "CorpusConfig": (".corpus", "CorpusConfig"),
+    "acquire_from_audit": (".corpus.evidence_acquisition", "acquire_from_audit"),
+    "write_public_release_package": (
+        ".corpus.public_release",
+        "write_public_release_package",
+    ),
+    "write_public_release_preflight": (
+        ".corpus.public_release",
+        "write_public_release_preflight",
+    ),
+    "write_private_release_preflight": (
+        ".corpus.release_preflight",
+        "write_private_release_preflight",
+    ),
+    "provider_reason_code": (".corpus.source_audit", "provider_reason_code"),
+}
+
+
+def __getattr__(name: str):
+    """Keep historical module attributes lazy so base installs can still import."""
+    if name not in _LAZY_ATTRIBUTES:
+        raise AttributeError(name)
+    module, attribute = _LAZY_ATTRIBUTES[name]
+    value = _optional_import(module, attribute)
+    globals()[name] = value
+    return value
+
+
+def _corpus(ctx, data_dir=None, output_dir=None):
+    """Build ``BlakeCorpus`` only when a command actually needs it."""
+    data_path = Path(data_dir) if data_dir else ctx.obj["data_dir"]
+    output_path = Path(output_dir) if output_dir else ctx.obj["output_dir"]
+    blake = ctx.obj.get("blake")
+    if blake is None or blake.data_dir != data_path or blake.output_dir != output_path:
+        corpus_class = _optional_import(".corpus", "BlakeCorpus")
+        blake = corpus_class(data_path, output_dir=output_path)
+        ctx.obj["blake"] = blake
+    return blake
 
 
 def _run_async(coro):
@@ -75,26 +130,55 @@ def main(ctx, data_dir, output_dir, verbose):
     ctx.ensure_object(dict)
     ctx.obj["data_dir"] = Path(data_dir)
     ctx.obj["output_dir"] = Path(output_dir)
-    ctx.obj["blake"] = BlakeCorpus(Path(data_dir), output_dir=Path(output_dir))
+    ctx.obj["blake"] = None
+
+
+_RECOVERY_COMMANDS = {
+    "recover": "recover_command",
+    "verify-recovery": "verify_command",
+    "import-recovery": "register_command",
+    "backup": "backup_command",
+    "verify-backup": "verify_backup_command",
+    "restore": "restore_command",
+}
+
+
+def _recovery_command(name: str):
+    try:
+        recovery = importlib.import_module(".recovery_commands", package=__package__)
+    except ImportError as exc:
+        raise click.ClickException(_RECOVERY_HINT) from exc
+    return getattr(recovery, _RECOVERY_COMMANDS[name])
+
+
+class _CorpusGroup(click.Group):
+    """Expose recovery subcommands without importing the recovery stack eagerly."""
+
+    def list_commands(self, ctx):
+        names = set(super().list_commands(ctx))
+        try:
+            importlib.import_module(".recovery_commands", package=__package__)
+        except ImportError:
+            return sorted(names)
+        return sorted(names | set(_RECOVERY_COMMANDS))
+
+    def get_command(self, ctx, cmd_name):
+        command = super().get_command(ctx, cmd_name)
+        if command is not None or cmd_name not in _RECOVERY_COMMANDS:
+            return command
+        return _recovery_command(cmd_name)
 
 
 @main.group(
+    cls=_CorpusGroup,
     help=(
         "Run and inspect the source-governed Blake corpus workflow; "
         "coverage and release claims come from generated artifacts."
-    )
+    ),
 )
 @click.pass_context
 def corpus(ctx):
     pass
-
-
-corpus.add_command(recover_command, name="recover")
-corpus.add_command(verify_command, name="verify-recovery")
-corpus.add_command(register_command, name="import-recovery")
-corpus.add_command(backup_command, name="backup")
-corpus.add_command(verify_backup_command, name="verify-backup")
-corpus.add_command(restore_command, name="restore")
 
 
 @corpus.command(
@@ -205,14 +289,12 @@ def corpus_run(
     max_images_per_work,
     export_formats,
 ):
-    blake = ctx.obj["blake"]
     data_path = Path(data_dir) if data_dir else ctx.obj["data_dir"]
     output_path = Path(output_dir) if output_dir else ctx.obj["output_dir"]
-    if data_path != blake.data_dir or output_path != blake.output_dir:
-        blake = BlakeCorpus(data_path, output_dir=output_path)
-        ctx.obj["blake"] = blake
+    blake = _corpus(ctx, data_path, output_path)
 
-    config = CorpusConfig(
+    config_class = _optional_import(".corpus", "CorpusConfig")
+    config = config_class(
         data_dir=data_path,
         output_dir=output_path,
         quick=quick,
@@ -246,7 +328,7 @@ def corpus_run(
 )
 @click.pass_context
 def corpus_status(ctx, show_coverage):
-    blake = ctx.obj["blake"]
+    blake = _corpus(ctx)
     try:
         if show_coverage:
             payload = _run_async(blake.coverage())
@@ -280,12 +362,9 @@ def corpus_status(ctx, show_coverage):
 )
 @click.pass_context
 def corpus_visualize(ctx, profile, output_dir, data_dir):
-    blake = ctx.obj["blake"]
     data_path = Path(data_dir) if data_dir else ctx.obj["data_dir"]
     output_path = Path(output_dir) if output_dir else ctx.obj["output_dir"]
-    if data_path != blake.data_dir or output_path != blake.output_dir:
-        blake = BlakeCorpus(data_path, output_dir=output_path)
-        ctx.obj["blake"] = blake
+    blake = _corpus(ctx, data_path, output_path)
     blake.config.viz_profile = profile
     try:
         summary = _run_async(blake.visualize(profile))
@@ -325,12 +404,12 @@ def corpus_visualize(ctx, profile, output_dir, data_dir):
 )
 @click.pass_context
 def corpus_audit_sources(ctx, output_dir, data_dir, limit, archive_scope, no_live):
-    blake = ctx.obj["blake"]
     data_path = Path(data_dir) if data_dir else ctx.obj["data_dir"]
     output_path = Path(output_dir) if output_dir else ctx.obj["output_dir"]
-    if data_path != blake.data_dir or output_path != blake.output_dir:
-        blake = BlakeCorpus(data_path, output_dir=output_path)
-        ctx.obj["blake"] = blake
+    blake = _corpus(ctx, data_path, output_path)
+    provider_reason_code = _optional_import(
+        ".corpus.source_audit", "provider_reason_code"
+    )
     blake.config.archive_scope = archive_scope
     try:
         payload = _run_async(blake.audit_sources(include_live=not no_live, limit=limit))
@@ -399,6 +478,9 @@ def corpus_audit_sources(ctx, output_dir, data_dir, limit, archive_scope, no_liv
 @click.pass_context
 def corpus_acquire_evidence(ctx, audit_path, data_dir, min_confidence, dry_run):
     data_path = Path(data_dir) if data_dir else ctx.obj["data_dir"]
+    acquire_from_audit = _optional_import(
+        ".corpus.evidence_acquisition", "acquire_from_audit"
+    )
     try:
         payload = acquire_from_audit(
             Path(audit_path),
@@ -448,6 +530,9 @@ def corpus_acquire_evidence(ctx, audit_path, data_dir, min_confidence, dry_run):
 def corpus_private_release_preflight(ctx, output_dir, data_dir, target):
     output_path = Path(output_dir) if output_dir else ctx.obj["output_dir"]
     data_path = Path(data_dir) if data_dir else ctx.obj["data_dir"]
+    write_private_release_preflight = _optional_import(
+        ".corpus.release_preflight", "write_private_release_preflight"
+    )
     try:
         payload = write_private_release_preflight(
             output_dir=output_path,
@@ -492,6 +577,9 @@ def corpus_public_release_preflight(
     output_path = Path(output_dir) if output_dir else ctx.obj["output_dir"]
     data_path = Path(data_dir) if data_dir else ctx.obj["data_dir"]
     release_path = Path(release_dir) if release_dir else None
+    write_public_release_preflight = _optional_import(
+        ".corpus.public_release", "write_public_release_preflight"
+    )
     try:
         payload = write_public_release_preflight(
             output_dir=output_path,
@@ -545,6 +633,9 @@ def corpus_public_release_package(ctx, output_dir, data_dir, release_dir, destin
     output_path = Path(output_dir) if output_dir else ctx.obj["output_dir"]
     data_path = Path(data_dir) if data_dir else ctx.obj["data_dir"]
     release_path = Path(release_dir) if release_dir else None
+    write_public_release_package = _optional_import(
+        ".corpus.public_release", "write_public_release_package"
+    )
     try:
         payload = write_public_release_package(
             output_dir=output_path,
@@ -578,7 +669,7 @@ def corpus_public_release_package(ctx, output_dir, data_dir, release_dir, destin
 @click.pass_context
 def explore(ctx, host, port):
     """Start interactive exploration GUI."""
-    blake = ctx.obj["blake"]
+    blake = _corpus(ctx)
 
     click.echo(f"Starting GUI on {host}:{port}")
     click.echo("Open your browser to view the interface")
@@ -600,7 +691,7 @@ def explore(ctx, host, port):
 @click.pass_context
 def search(ctx, query, work_type, source, has_images, has_text, limit):
     """Search Blake works."""
-    blake = ctx.obj["blake"]
+    blake = _corpus(ctx)
 
     # Build filters
     filters = {}
@@ -645,7 +736,7 @@ def search(ctx, query, work_type, source, has_images, has_text, limit):
 @click.pass_context
 def info(ctx, work_id, output_json):
     """Show information about works."""
-    blake = ctx.obj["blake"]
+    blake = _corpus(ctx)
 
     try:
         if work_id:

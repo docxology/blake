@@ -7,7 +7,7 @@ from collections.abc import Sequence, Set
 from pathlib import Path
 
 from .models import Artifact, EvidenceError, ResearchError
-from .storage import publish_bytes
+from .storage import contains_symlink, publish_bytes
 
 
 def digest(raw: bytes) -> str:
@@ -15,7 +15,7 @@ def digest(raw: bytes) -> str:
 
 
 def safe_directory(path: Path) -> None:
-    if any(part.is_symlink() for part in (path, *path.parents)):
+    if contains_symlink(path):
         raise EvidenceError("symlink_directory", str(path))
 
 

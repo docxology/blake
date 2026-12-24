@@ -21,15 +21,57 @@ def digest(path: Path) -> str:
         return checksum.hexdigest()
 
 
+def canonical_prefix(path: Path) -> Path:
+    """Resolve a leading OS-level directory alias without following other links.
+
+    macOS exposes ``/var`` and ``/tmp`` as top-level links into ``/private``.
+    Canonicalizing only that first component lets contained paths beneath those
+    aliases pass the symlink boundaries while caller-visible links below stay
+    literal for the traversal checks.
+    """
+    absolute = path.absolute()
+    anchor = Path(absolute.anchor)
+    parts = absolute.parts[1:]
+    if parts and (anchor / parts[0]).is_symlink():
+        return (anchor / parts[0]).resolve(strict=False).joinpath(*parts[1:])
+    return absolute
+
+
+def contains_symlink(path: Path) -> bool:
+    """Return True when path passes through a symlink below an OS-level alias."""
+    canonical = canonical_prefix(path)
+    return any(part.is_symlink() for part in (canonical, *canonical.parents))
+
+
+def linked_between(root: Path, path: Path) -> bool:
+    """Return True if root or a component of path at or below root is a link.
+
+    Ancestors above the caller-declared root are not inspected, so OS-level
+    aliases such as macOS ``/var`` do not reject paths contained in that root.
+    """
+    if root.is_symlink():
+        return True
+    try:
+        relative = path.relative_to(root)
+    except ValueError:
+        return True
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
+
+
 def safe_path(root: Path, relative: str) -> Path:
     """Reject symlinks, traversal and nonregular inputs before reading bytes."""
     rel = PurePosixPath(relative)
     if rel.is_absolute() or ".." in rel.parts or not rel.parts or "\\" in relative:
         raise ResearchError("unsafe_path", relative)
-    if any(part.is_symlink() for part in (root, *root.parents)):
+    if root.is_symlink():
         raise ResearchError("symlink_root", str(root))
     path = root.joinpath(*rel.parts)
-    if any(part.is_symlink() for part in (path, *path.parents)):
+    if linked_between(root, path):
         raise ResearchError("symlink_input", relative)
     if not path.is_file():
         raise ResearchError("missing_regular_file", relative)
@@ -89,7 +131,7 @@ def publish_bytes(path: Path, content: bytes) -> FileReceipt:
     file remains in the captured directory, which may no longer have its old name.
     This protects pathname traversal, not hostile writes inside that directory.
     """
-    absolute = path.absolute()
+    absolute = canonical_prefix(path)
     with _publication_directory(absolute) as directory:
         try:
             existing = os.stat(absolute.name, dir_fd=directory, follow_symlinks=False)

@@ -2,6 +2,9 @@
 Tests for Blake CLI module.
 """
 
+import subprocess
+import sys
+
 import pytest
 import json
 from click.testing import CliRunner
@@ -466,3 +469,47 @@ class TestBlakeCLI:
         assert "Public release package:" in result.output
         assert "Bundle archive:" in result.output
         assert "Checksums:" in result.output
+
+    def test_subcommand_help_has_no_data_directory_side_effects(self, runner, tmp_path):
+        result = runner.invoke(
+            cli,
+            [
+                "--data-dir",
+                str(tmp_path / "data"),
+                "--output-dir",
+                str(tmp_path / "out"),
+                "corpus",
+                "--help",
+            ],
+        )
+        assert result.exit_code == 0
+        assert not (tmp_path / "data").exists()
+        assert not (tmp_path / "out").exists()
+
+    def test_cli_imports_without_optional_stack(self):
+        script = (
+            "import importlib.abc, sys\n"
+            "blocked = {'aiohttp', 'aiofiles', 'requests', 'bs4', 'numpy', 'spacy',"
+            " 'pandas', 'torch', 'PIL', 'sklearn', 'nltk', 'transformers', 'cv2',"
+            " 'matplotlib', 'seaborn', 'plotly', 'sqlalchemy', 'pyarrow', 'rich',"
+            " 'jinja2', 'httpx', 'scrapy', 'selenium'}\n"
+            "class Blocker(importlib.abc.MetaPathFinder):\n"
+            "    def find_spec(self, fullname, path=None, target=None):\n"
+            "        if fullname.split('.')[0] in blocked:\n"
+            "            raise ImportError('blocked optional dependency: ' + fullname)\n"
+            "        return None\n"
+            "sys.meta_path.insert(0, Blocker())\n"
+            "from click.testing import CliRunner\n"
+            "import blake.cli as module\n"
+            "result = CliRunner().invoke(module.main, ['--help'])\n"
+            "assert result.exit_code == 0, result.output\n"
+            "print('base help ok')\n"
+        )
+        completed = subprocess.run(
+            [sys.executable, "-c", script],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert completed.returncode == 0, completed.stdout + completed.stderr
+        assert "base help ok" in completed.stdout
