@@ -28,7 +28,10 @@ from .recovery_io import _derive
 def _primary_ids() -> set[str]:
     """Use the existing ledger's authorship scope without changing its coverage."""
     ledger = json.loads(
-        Path(__file__).with_name("corpus").joinpath("canonical_target.json").read_text()
+        Path(__file__)
+        .with_name("corpus")
+        .joinpath("canonical_target.json")
+        .read_text(encoding="utf-8")
     )
     schema = ledger["schema"]
     rows = [dict(zip(schema, row)) for row in ledger["entries"]]

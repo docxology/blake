@@ -159,9 +159,11 @@ class VisualAnalyzer:
             # Reshape image array
             pixels = img_array.reshape(-1, 3)
             
-            # Sample pixels for efficiency
+            # Sample pixels deterministically without touching global RNG state.
             if len(pixels) > 10000:
-                indices = np.random.choice(len(pixels), 10000, replace=False)
+                indices = np.random.default_rng(42).choice(
+                    len(pixels), 10000, replace=False
+                )
                 pixels = pixels[indices]
             
             # Apply K-means clustering

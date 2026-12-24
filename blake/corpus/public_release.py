@@ -131,9 +131,11 @@ MAX_BUNDLED_TEXT_TOTAL_CHARS = 200_000
 # Assembled from fragments so this module's own source never contains a literal
 # "/Users/<seg>/" that would make the scanner exclude the packager itself.
 _ABS_HOME_DIRS = ("Users", "home", "root")
+_ABS_COMMON_ROOTS = ("Volumes", "private", "tmp", "var", "mnt", "opt")
+_ABS_ROOTS = _ABS_HOME_DIRS + _ABS_COMMON_ROOTS
 ABSOLUTE_PATH_RE = re.compile(
-    r"(?:/(?:" + "|".join(_ABS_HOME_DIRS) + r")/[A-Za-z0-9._-]+/)"
-    r"|(?:[A-Za-z]:[\\/](?:" + "|".join(_ABS_HOME_DIRS) + r")[\\/][A-Za-z0-9._-]+)"
+    r"(?:/(?:" + "|".join(_ABS_ROOTS) + r")/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*)"
+    r"|(?:[A-Za-z]:(?:[\\/]+)[A-Za-z0-9._-]+(?:(?:[\\/]+)[A-Za-z0-9._-]+)*)"
 )
 # Text suffixes whose embedded-payload size is bounded (transcription/full-text guard).
 SIZE_SCAN_SUFFIXES: frozenset[str] = frozenset({".json", ".csv", ".txt"})
@@ -410,6 +412,9 @@ def _build_public_release_manifest(
         data_dir=data_dir,
     )
     selected_paths = _selected_public_paths(project_root, output_dir, data_dir)
+    host_roots = tuple(
+        {root.resolve() for root in (project_root, output_dir, data_dir)}
+    )
     included_assets: list[PublicReleaseAsset] = []
     excluded_assets: list[PublicReleaseExclusion] = []
 
@@ -451,7 +456,9 @@ def _build_public_release_manifest(
                 )
             )
             continue
-        leak_reason = _content_leak_reason(rel_path, source_path)
+        leak_reason = _content_leak_reason(
+            rel_path, source_path, host_roots=host_roots
+        )
         if leak_reason:
             excluded_assets.append(
                 PublicReleaseExclusion(
@@ -743,13 +750,18 @@ def _inclusion_reason(rel_path: Path) -> str:
     return "selected by public release allowlist"
 
 
-def _content_leak_reason(rel_path: Path, source_path: Path) -> str | None:
+def _content_leak_reason(
+    rel_path: Path,
+    source_path: Path,
+    *,
+    host_roots: tuple[Path, ...] = (),
+) -> str | None:
     """Structural leak guarantee. Rejects a bundled artifact that (a) carries an
-    absolute local home path (PII — scanned on EVERY text file, source included),
-    (b) embeds a large or chunked text payload (transcription / full work text, on
-    generated data artifacts), or (c) is an undecodable binary in a generated
-    directory (cannot be scanned -> fails closed). Images are handled by the
-    allowlist in _is_excluded and are not content-scanned here."""
+    absolute local filesystem path (PII — scanned on EVERY text file, source
+    included), (b) embeds a large or chunked text payload (transcription / full
+    work text, on generated data artifacts), or (c) is an undecodable binary in a
+    generated directory (cannot be scanned -> fails closed). Images are handled by
+    the allowlist in _is_excluded and are not content-scanned here."""
     suffix = source_path.suffix.lower()
     if suffix in IMAGE_SUFFIXES:
         return None
@@ -767,7 +779,9 @@ def _content_leak_reason(rel_path: Path, source_path: Path) -> str | None:
         if in_generated:
             return "non-UTF-8 generated artifact excluded (cannot be scanned for leaks)"
         return None
-    if ABSOLUTE_PATH_RE.search(text):
+    if ABSOLUTE_PATH_RE.search(text) or any(
+        len(str(root)) > 1 and str(root) in text for root in host_roots
+    ):
         return "contains an absolute local filesystem path (home-directory leak)"
     if in_generated and suffix in SIZE_SCAN_SUFFIXES:
         if suffix == ".json":

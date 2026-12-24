@@ -495,10 +495,10 @@ class ImageDownloader:
                 # Reshape image array
                 pixels = img_array.reshape(-1, 3)
                 
-                # Sample pixels for efficiency
+                # Sample pixels deterministically without touching global RNG state.
                 if len(pixels) > 10000:
                     import random
-                    pixels = pixels[random.sample(range(len(pixels)), 10000)]
+                    pixels = pixels[random.Random(42).sample(range(len(pixels)), 10000)]
                 
                 # Cluster colors
                 kmeans = KMeans(n_clusters=num_colors, random_state=42)
@@ -531,7 +531,7 @@ class ImageDownloader:
             pixels = img_array.reshape(-1, 3)
             if len(pixels) > 1000:
                 import random
-                pixels = pixels[random.sample(range(len(pixels)), 1000)]
+                pixels = pixels[random.Random(42).sample(range(len(pixels)), 1000)]
             
             # Group similar colors
             color_groups = {}

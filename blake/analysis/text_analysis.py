@@ -543,8 +543,8 @@ class TextAnalyzer:
                 
                 # Find most similar pairs
                 similarities = []
-                for i in range(len(works)):
-                    for j in range(i + 1, len(works)):
+                for i in range(len(work_ids)):
+                    for j in range(i + 1, len(work_ids)):
                         similarities.append({
                             'work1_id': work_ids[i],
                             'work2_id': work_ids[j],
