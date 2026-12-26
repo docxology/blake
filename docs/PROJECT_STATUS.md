@@ -66,8 +66,10 @@ Final source/render/delivery receipts for this wave are retained under
 
 The independent final correction review inspected all 94 current pages and the
 responsive HTML, accepting this bounded working draft with limitations. The
-PDF/configuration carry the concept DOI; the HTML currently omits it. This is
-not full bibliographic metadata parity or specialist accessibility acceptance.
+PDF/configuration carry the concept DOI, and the separately pinned HTML epoch
+(`docs/releases/v0.5.0-html-doi/`, 25 December 2026) adds the literal concept DOI,
+DOI link and citation metadata while preserving the prior HTML and PDF. This
+does not claim specialist accessibility acceptance.
 
 ## Retained runtime and lock repair — 2 November 2026
 
@@ -113,7 +115,7 @@ edition. Historical test and runtime qualifications above retain their source ep
 
 | Scope and owner | Useful unit and resource budget | Acceptance |
 |---|---|---|
-| Minor — manuscript maintainer | Add the concept DOI to the native HTML bibliographic representation in a separately pinned output epoch. Budget one metadata fixture and a focused PDF/HTML comparison. | Confirm the literal DOI and link, preserve the prior edition and inspect changed output. The current PDF DOI is already correct. |
+| Closed — manuscript maintainer | HTML concept DOI metadata parity completed in `docs/releases/v0.5.0-html-doi/`. | Literal DOI and link present; prior edition and PDF preserved; regression test `tests/test_publication_html_doi.py` passes. |
 | Medium — workspace/accessibility maintainer | Select one keyboard or assistive-technology interaction in the existing offline workspace. Budget one fixture, one real-browser scenario and its refusing/empty control; run no parallel full-stack campaign. | Retain actual interactions and observed limitations. Functional source tests alone do not close accessibility. |
 | Medium — methods maintainer and application author | When a concrete new application contract requires it, improve one reusable schema, query or custody seam upstream. Budget one module family and focused real-file/CLI controls before the appropriate broader gate. | Preserve historical serialization/profiles, show invalid inputs refuse, and independently compare the exact SDK pin and installed source consumed by the application. |
 | Major — corpus custodian and scholarly collaborators | Declare one new capture, edition/object reconciliation or image-inventory cohort. Begin with a bounded feasibility/rights inventory; authorize acquisition and native/recovery work separately for that unit. | Bind source membership, roles, locators, available/unavailable items and rights. Use new pins/epochs and retain the full denominator; no corpus or scientific completion follows from a successful infrastructure run. |

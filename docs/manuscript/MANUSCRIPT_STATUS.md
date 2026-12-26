@@ -22,8 +22,11 @@ The actual template source is pinned to
 `efce6d6f5b3c4e8e2bbf92d8250855a0a9389ae8`, with separately locked external
 Python 3.14 writers. The current PDF SHA-256 is
 `812e53237b40f808b4502e3dd358cbee5cda7d587e493ba95e41f02c11ad03eb`.
-The corrected HTML SHA-256 is
-`ec90070f2d696ddef7a5d232367263e2676e70f007696d87711bdaf5413f5160`.
+The prior corrected HTML SHA-256 is
+`ec90070f2d696ddef7a5d232367263e2676e70f007696d87711bdaf5413f5160` (preserved).
+The new DOI-metadata HTML SHA-256 is
+`f1fc462e961a34581d3ebef2c4c2f00395a41ee41af40b72b6b93a9262dd1145` in
+`docs/releases/v0.5.0-html-doi/`.
 The original complete PDF inspection applies to these identical PDF bytes;
 changed HTML has its own desktop/mobile checks and correction review.
 

@@ -38,6 +38,7 @@ tests/test_ontology.py
 tests/test_packaged_search.py
 tests/test_passage_search.py
 tests/test_private_search_display.py
+tests/test_publication_html_doi.py
 tests/test_recovered_jsonl.py
 tests/test_recovered_search.py
 tests/test_recovery_backup.py
