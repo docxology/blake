@@ -24,6 +24,8 @@ except ImportError:  # pragma: no cover - stdlib fallback is exercised in CI
 PLACEHOLDER = re.compile(r"\{\{[^{}]+\}\}|<<[A-Z][A-Z0-9_]+>>")
 TOP_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*)\s*:(.*)$")
 BIB_ENTRY = re.compile(r"^@\w+\s*\{", re.MULTILINE)
+DOI_PATTERN = re.compile(r"^10\.\d{4,9}/\S+$")
+DOI_STATUS_PATTERN = re.compile(r"^[a-z][a-z0-9_-]*$")
 YAML_ERROR = getattr(yaml, "YAMLError", ValueError) if yaml is not None else ValueError
 
 
@@ -105,6 +107,7 @@ def parse_minimal_yaml(text: str) -> dict[str, object]:  # noqa: C901, PLR0912, 
     lines = text.splitlines()
     files: object = None
     paper: dict[str, str] = {}
+    publication: dict[str, str] = {}
     index = 0
     while index < len(lines):
         line = lines[index]
@@ -154,8 +157,112 @@ def parse_minimal_yaml(text: str) -> dict[str, object]:  # noqa: C901, PLR0912, 
                     paper[field.group(1)] = parse_scalar(field.group(2))
                 index += 1
             continue
+        if match and match.group(1) == "publication":
+            index += 1
+            while index < len(lines):
+                publication_line = lines[index]
+                if not publication_line.strip() or publication_line.lstrip().startswith("#"):
+                    index += 1
+                    continue
+                if not publication_line[0].isspace():
+                    break
+                field = re.match(
+                    r"^\s+([A-Za-z_][A-Za-z0-9_-]*)\s*:(.*)$", publication_line
+                )
+                if field and field.group(1) in {"doi", "doi_status", "version_doi"}:
+                    publication[field.group(1)] = parse_scalar(field.group(2))
+                index += 1
+            continue
         index += 1
-    return {"files": files, "paper": paper}
+    return {"files": files, "paper": paper, "publication": publication}
+
+
+def publication_contract(
+    root: Path, config: dict[str, object]
+) -> list[tuple[str, str, bool]]:
+    """Check publication metadata roles and alignment with manifest/citation."""
+    publication = config.get("publication")
+    publication = publication if isinstance(publication, dict) else {}
+    doi = publication.get("doi")
+    status = publication.get("doi_status")
+    version_doi = publication.get("version_doi")
+    doi_ok = isinstance(doi, str) and bool(DOI_PATTERN.fullmatch(doi.strip()))
+    status_ok = isinstance(status, str) and bool(DOI_STATUS_PATTERN.fullmatch(status.strip()))
+    checks: list[tuple[str, str, bool]] = [
+        (
+            "manuscript.publication.doi",
+            f"publication.doi={doi!r}",
+            doi_ok,
+        ),
+        (
+            "manuscript.publication.doi_status",
+            f"publication.doi_status={status!r} (status, not DOI)",
+            status_ok,
+        ),
+    ]
+    version_ok = isinstance(version_doi, str) and bool(
+        DOI_PATTERN.fullmatch(version_doi.strip())
+    )
+    checks.append(
+        (
+            "manuscript.publication.version_doi",
+            f"publication.version_doi={version_doi!r}",
+            version_ok,
+        )
+    )
+
+    manifest_path = root / "publication.json"
+    if not manifest_path.is_file():
+        checks.append(
+            (
+                "manuscript.publication.manifest",
+                f"{manifest_path} missing",
+                False,
+            )
+        )
+    else:
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            zenodo = manifest.get("zenodo") if isinstance(manifest, dict) else None
+            zenodo = zenodo if isinstance(zenodo, dict) else {}
+            concept = zenodo.get("concept_doi")
+            version = zenodo.get("doi")
+        except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
+            checks.append(("manuscript.publication.manifest", str(error), False))
+        else:
+            checks.append(
+                (
+                    "manuscript.publication.concept_alignment",
+                    f"config doi={doi!r} vs publication.json concept_doi={concept!r}",
+                    doi_ok and isinstance(concept, str) and doi == concept,
+                )
+            )
+            checks.append(
+                (
+                    "manuscript.publication.version_alignment",
+                    f"config version_doi={version_doi!r} vs publication.json doi={version!r}",
+                    version_ok and isinstance(version, str) and version_doi == version,
+                )
+            )
+            citation_path = root / "CITATION.cff"
+            if citation_path.is_file():
+                citation = citation_path.read_text(encoding="utf-8")
+                preferred = citation.split("preferred-citation:", 1)[-1]
+                match = re.search(
+                    r'^\s+doi:\s*["\']?([^"\'\s#]+)', preferred, re.MULTILINE
+                )
+                cited = match.group(1) if match else None
+                checks.append(
+                    (
+                        "manuscript.publication.citation_alignment",
+                        f"CITATION preferred doi={cited!r} vs publication.json doi={version!r}",
+                        isinstance(cited, str)
+                        and isinstance(version, str)
+                        and cited == version
+                        and version_doi == version,
+                    )
+                )
+    return checks
 
 
 def load_config(path: Path) -> dict[str, object]:
@@ -218,6 +325,8 @@ def validate_sources(root: Path) -> tuple[list[str], list[str], dict[str, str]]:
         f"title={title!r} version={version!r}",
         ok=metadata_ok,
     )
+    for name, detail, ok in publication_contract(root, config):
+        check(name, detail, ok=ok)
 
     files = config.get("files")
     names: list[str] = []
