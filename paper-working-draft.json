@@ -26,8 +26,11 @@
     "sha256": "812e53237b40f808b4502e3dd358cbee5cda7d587e493ba95e41f02c11ad03eb"
   },
   "html": {
-    "sha256": "ec90070f2d696ddef7a5d232367263e2676e70f007696d87711bdaf5413f5160",
-    "scope": "Native current responsive article; concept DOI omitted from this representation."
+    "sha256": "f1fc462e961a34581d3ebef2c4c2f00395a41ee41af40b72b6b93a9262dd1145",
+    "scope": "Native current responsive article regenerated in separately pinned epoch with concept DOI metadata and literal DOI link; prior HTML edition preserved.",
+    "prior_sha256": "ec90070f2d696ddef7a5d232367263e2676e70f007696d87711bdaf5413f5160",
+    "path": "docs/releases/v0.5.0-html-doi/index.html",
+    "receipt": "docs/releases/v0.5.0-html-doi/render-receipt.json"
   },
   "native": {
     "template_commit": "efce6d6f5b3c4e8e2bbf92d8250855a0a9389ae8",
@@ -87,9 +90,13 @@
     "source_freeze_scope": "Accepted working draft and qualified software/replay; actual commit, remote verification and Downloads copy are separately recorded in the final GitVault DELIVERY.json."
   },
   "remaining_limits": [
-    "HTML concept DOI omission; no full PDF/HTML bibliographic metadata parity",
     "Specialist accessibility, every-device and scientific/rights acceptance remain outside the working-draft scope",
     "No new whole-oeuvre completeness or corpus-image census",
     "Retained failed native/review/software attempts preserve their original outcomes"
-  ]
+  ],
+  "html_doi_epoch": {
+    "prior_sha256": "ec90070f2d696ddef7a5d232367263e2676e70f007696d87711bdaf5413f5160",
+    "concept_doi": "10.5281/zenodo.21047573",
+    "receipt": "docs/releases/v0.5.0-html-doi/render-receipt.json"
+  }
 }

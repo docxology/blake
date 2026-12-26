@@ -46,7 +46,15 @@
   },
   "limits": [
     "Approved working paper, not peer review or complete-oeuvre coverage.",
-    "Exact original native/review bindings remain unchanged; publication is a separate event.",
-    "HTML omits the literal concept DOI; no PDF/HTML metadata parity or accessibility certification is claimed."
-  ]
+    "Exact original native/review bindings remain unchanged; publication is a separate event."
+  ],
+  "html_edition": {
+    "path": "docs/releases/v0.5.0-html-doi/index.html",
+    "prior_path": "docs/releases/v0.5.0-html-doi/prior/index.html",
+    "prior_sha256": "ec90070f2d696ddef7a5d232367263e2676e70f007696d87711bdaf5413f5160",
+    "sha256": "f1fc462e961a34581d3ebef2c4c2f00395a41ee41af40b72b6b93a9262dd1145",
+    "receipt": "docs/releases/v0.5.0-html-doi/render-receipt.json",
+    "concept_doi": "10.5281/zenodo.21047573",
+    "scope": "Regenerated HTML in the separately pinned 2026-12-25 epoch with literal concept DOI metadata and link; prior PDF and prior HTML epoch preserved."
+  }
 }

@@ -116,10 +116,13 @@ real refusing control for these checks. Browser layout tests do not certify
 specialist accessibility or every device.
 
 The independent final review accepted the exact current 94-page PDF and
-responsive HTML for bounded working-draft use. It also recorded one
-representation limit: the concept DOI appears in the PDF and configuration,
-while the current HTML has no literal DOI or DOI link. Do not claim full
-PDF/HTML bibliographic metadata parity. Exact review, replay and software
+responsive HTML for bounded working-draft use. The prior HTML edition (SHA-256
+`ec90070f2d696ddef7a5d232367263e2676e70f007696d87711bdaf5413f5160`) omitted the
+concept DOI; it is preserved under `docs/releases/v0.5.0-html-doi/prior/`.
+A separately pinned output epoch (`docs/releases/v0.5.0-html-doi/`, receipt in
+`render-receipt.json`) regenerated the HTML with the pinned template commit and
+added the literal concept DOI `10.5281/zenodo.21047573`, its DOI link and
+citation metadata. The PDF remains unchanged. Exact review, replay and software
 bindings are in [the working-draft record](../paper-working-draft.json).
 
 The [publication manifest](../publication.json) identifies deposited paper **0.5.0**
