@@ -72,6 +72,8 @@ def test_source_metadata_cites_current_software_and_preserves_archived_identity(
     assert '  version: "' + publication["version"] + '"' in preferred
     assert '  doi: "' + deposit["doi"] + '"' in preferred
     assert '    doi: "10.5281/zenodo.23601681"' in citation
+    assert '    version: "0.4.0"' in citation
+    assert '    doi: "10.5281/zenodo.23770249"' in citation
     assert '    version: "0.1.0"' in citation
     assert '    doi: "10.5281/zenodo.21047574"' in citation
 
