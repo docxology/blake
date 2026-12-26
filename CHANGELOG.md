@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+
+## [0.7.0] - 2026-12-26
+
+### Changed
+
+- Align repository version metadata and docxology public-repository standard compliance surfaces.
 ## Optional-stack security maintenance and producer admission — 2026-11-06
 
 - Raise the current Pillow/NumPy/PyArrow floors, adopt the compatible spaCy 3.8
