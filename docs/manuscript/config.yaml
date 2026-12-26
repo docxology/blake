@@ -27,7 +27,9 @@ publication:
   github_repository: "docxology/blake"
   journal: "Independent working paper"
   year: "2026"
-  doi_status: "10.5281/zenodo.21047573"
+  doi: "10.5281/zenodo.21047573"
+  doi_status: "published"
+  version_doi: "10.5281/zenodo.23921364"
 
 keywords:
   - "William Blake"
