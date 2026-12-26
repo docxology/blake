@@ -16,11 +16,19 @@ import re
 import sys
 from pathlib import Path
 
+try:
+    import yaml
+except ImportError:  # pragma: no cover - stdlib fallback is exercised in CI
+    yaml = None  # type: ignore[assignment]
+
 PLACEHOLDER = re.compile(r"\{\{[^{}]+\}\}|<<[A-Z][A-Z0-9_]+>>")
 TOP_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*)\s*:(.*)$")
+BIB_ENTRY = re.compile(r"^@\w+\s*\{", re.MULTILINE)
+YAML_ERROR = getattr(yaml, "YAMLError", ValueError) if yaml is not None else ValueError
 
 
 def sha256(path: Path) -> str:
+    """Return the SHA-256 hex digest of *path*."""
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
@@ -28,7 +36,14 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def emit(message: str, *, error: bool = False) -> None:
+    """Write one status line to stdout or stderr."""
+    stream = sys.stderr if error else sys.stdout
+    stream.write(message + "\n")
+
+
 def parse_scalar(raw: str) -> str:
+    """Parse a simple quoted or unquoted YAML scalar."""
     value = raw.strip()
     if not value:
         return ""
@@ -55,6 +70,7 @@ def parse_scalar(raw: str) -> str:
 
 
 def split_flow_list(inner: str) -> list[str]:
+    """Split a YAML flow-style list body on top-level commas."""
     items: list[str] = []
     current: list[str] = []
     quote: str | None = None
@@ -85,6 +101,7 @@ def split_flow_list(inner: str) -> list[str]:
 
 
 def parse_minimal_yaml(text: str) -> dict[str, object]:
+    """Extract files and paper metadata without a YAML dependency."""
     lines = text.splitlines()
     files: object = None
     paper: dict[str, str] = {}
@@ -109,7 +126,10 @@ def parse_minimal_yaml(text: str) -> dict[str, object]:
                     index += 1
                     continue
                 stripped = item_line.lstrip()
-                if stripped.startswith("-") and (len(stripped) == 1 or stripped[1] in " \t"):
+                is_item = stripped.startswith("-") and (
+                    len(stripped) == 1 or stripped[1] in " \t"
+                )
+                if is_item:
                     value = parse_scalar(stripped[1:].strip())
                     if value:
                         items.append(value)
@@ -139,15 +159,14 @@ def parse_minimal_yaml(text: str) -> dict[str, object]:
 
 
 def load_config(path: Path) -> dict[str, object]:
+    """Load config.yaml as JSON or YAML."""
     text = path.read_text(encoding="utf-8")
     if text.lstrip().startswith("{"):
         data = json.loads(text)
         if not isinstance(data, dict):
             raise ValueError("config must be a mapping")
         return data
-    try:
-        import yaml  # type: ignore[import-not-found]
-    except Exception:
+    if yaml is None:
         return parse_minimal_yaml(text)
     data = yaml.safe_load(text)
     if not isinstance(data, dict):
@@ -155,16 +174,14 @@ def load_config(path: Path) -> dict[str, object]:
     return data
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    args = parser.parse_args(argv)
-    root = args.root.resolve()
+def validate_sources(root: Path) -> tuple[list[str], list[str], dict[str, str]]:
+    """Validate manuscript sources and return failures, names, and hashes."""
     base = root / "docs" / "manuscript"
     failures: list[str] = []
 
     def check(name: str, condition: bool, detail: str) -> None:
-        print(f"[{'PASS' if condition else 'FAIL'}] {name}: {detail}")
+        mark = "PASS" if condition else "FAIL"
+        emit(f"[{mark}] {name}: {detail}")
         if not condition:
             failures.append(name)
 
@@ -172,30 +189,50 @@ def main(argv: list[str] | None = None) -> int:
     config_path = base / "config.yaml"
     check("manuscript.config", config_path.is_file(), str(config_path))
     if not config_path.is_file() or not base.is_dir():
-        print(f"Manuscript validation failed: {', '.join(failures)}", file=sys.stderr)
-        return 1
+        return failures, [], {}
     try:
         config = load_config(config_path)
-    except Exception as error:
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        json.JSONDecodeError,
+        YAML_ERROR,
+    ) as error:
         check("manuscript.config.parse", False, str(error))
-        print(f"Manuscript validation failed: {', '.join(failures)}", file=sys.stderr)
-        return 1
+        return failures, [], {}
     check("manuscript.config.parse", True, f"sha256={sha256(config_path)}")
 
     paper = config.get("paper")
     paper = paper if isinstance(paper, dict) else {}
     title = paper.get("title")
     version = paper.get("version")
-    check("manuscript.metadata", isinstance(title, str) and bool(title.strip()) and isinstance(version, str) and bool(version.strip()), f"title={title!r} version={version!r}")
+    metadata_ok = (
+        isinstance(title, str)
+        and bool(title.strip())
+        and isinstance(version, str)
+        and bool(version.strip())
+    )
+    check(
+        "manuscript.metadata",
+        metadata_ok,
+        f"title={title!r} version={version!r}",
+    )
 
     files = config.get("files")
     names: list[str] = []
     if not isinstance(files, list) or not files:
         check("manuscript.files", False, "config.yaml: files must be a non-empty list")
     else:
-        bad_entries = [repr(item) for item in files if not isinstance(item, str) or not item.strip()]
+        bad_entries = [
+            repr(item)
+            for item in files
+            if not isinstance(item, str) or not item.strip()
+        ]
         if bad_entries:
-            check("manuscript.files", False, f"invalid entries: {', '.join(bad_entries)}")
+            check(
+                "manuscript.files", False, f"invalid entries: {', '.join(bad_entries)}"
+            )
         else:
             names = list(files)
             check("manuscript.files", True, f"{len(names)} section(s)")
@@ -219,51 +256,103 @@ def main(argv: list[str] | None = None) -> int:
         if PLACEHOLDER.search(text):
             placeholders.append(name)
         hashes[name] = sha256(candidate)
-    check("manuscript.files.inside", not escaping, ", ".join(escaping) or "all sections stay inside docs/manuscript/")
-    check("manuscript.files.exist", not missing, ", ".join(missing) or "all listed sections exist and are non-empty")
-    check("manuscript.placeholders", not placeholders, ", ".join(placeholders) or "no unresolved placeholders")
+    check(
+        "manuscript.files.inside",
+        not escaping,
+        ", ".join(escaping) or "all sections stay inside docs/manuscript/",
+    )
+    check(
+        "manuscript.files.exist",
+        not missing,
+        ", ".join(missing) or "all listed sections exist and are non-empty",
+    )
+    check(
+        "manuscript.placeholders",
+        not placeholders,
+        ", ".join(placeholders) or "no unresolved placeholders",
+    )
 
     bib_path = base / "references.bib"
     if not bib_path.is_file() or bib_path.stat().st_size == 0:
         check("manuscript.references", False, str(bib_path))
     else:
         bib_text = bib_path.read_text(encoding="utf-8", errors="replace")
-        entries = len(re.findall(r"^@\w+\s*\{", bib_text, re.M))
-        check("manuscript.references", entries > 0, f"{entries} bibliography entr{'y' if entries == 1 else 'ies'}; sha256={sha256(bib_path)}")
+        entries = len(BIB_ENTRY.findall(bib_text))
+        plural = "y" if entries == 1 else "ies"
+        check(
+            "manuscript.references",
+            entries > 0,
+            f"{entries} bibliography entr{plural}; sha256={sha256(bib_path)}",
+        )
 
     if hashes:
-        print(f"[PASS] manuscript.hashes: {len(hashes)} section digest(s) verified")
+        emit(f"[PASS] manuscript.hashes: {len(hashes)} section digest(s) verified")
         for name, digest in sorted(hashes.items()):
-            print(f"  {name}: {digest}")
+            emit(f"  {name}: {digest}")
+    return failures, names, hashes
 
+
+def validate_render_manifest(root: Path) -> list[str]:
+    """Verify render hashes when a render manifest is present."""
+    failures: list[str] = []
+    base = root / "docs" / "manuscript"
+    config_path = base / "config.yaml"
+    bib_path = base / "references.bib"
     manifest_path = root / "output" / "manuscript" / "render_manifest.json"
-    if manifest_path.is_file():
-        try:
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            stale: list[str] = []
-            for name, expected in (manifest.get("sources") or {}).items():
-                candidate = base / name
-                if not candidate.is_file() or sha256(candidate) != expected:
-                    stale.append(f"source:{name}")
-            if manifest.get("bibliography") and bib_path.is_file() and sha256(bib_path) != manifest["bibliography"]:
-                stale.append("bibliography")
-            if manifest.get("config") and sha256(config_path) != manifest["config"]:
-                stale.append("config")
-            out_dir = manifest_path.parent
-            for name, expected in (manifest.get("outputs") or {}).items():
-                candidate = out_dir / name
-                if not candidate.is_file() or sha256(candidate) != expected:
-                    stale.append(f"output:{name}")
-            check("manuscript.render.manifest", not stale, ", ".join(stale) or "manifest hashes match")
-        except Exception as error:
-            check("manuscript.render.manifest", False, f"invalid manifest: {error}")
-    else:
-        print("[INFO] manuscript.render.manifest: not present; source validation only")
+    if not manifest_path.is_file():
+        emit("[INFO] manuscript.render.manifest: not present; source validation only")
+        return failures
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        stale: list[str] = []
+        for name, expected in (manifest.get("sources") or {}).items():
+            candidate = base / name
+            if not candidate.is_file() or sha256(candidate) != expected:
+                stale.append(f"source:{name}")
+        bib_sha = manifest.get("bibliography")
+        if bib_sha and bib_path.is_file() and sha256(bib_path) != bib_sha:
+            stale.append("bibliography")
+        config_sha = manifest.get("config")
+        if config_sha and config_path.is_file() and sha256(config_path) != config_sha:
+            stale.append("config")
+        out_dir = manifest_path.parent
+        for name, expected in (manifest.get("outputs") or {}).items():
+            candidate = out_dir / name
+            if not candidate.is_file() or sha256(candidate) != expected:
+                stale.append(f"output:{name}")
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
+        emit(f"[FAIL] manuscript.render.manifest: invalid manifest: {error}")
+        failures.append("manuscript.render.manifest")
+        return failures
+    ok = not stale
+    emit(
+        f"[{'PASS' if ok else 'FAIL'}] manuscript.render.manifest: "
+        f"{', '.join(stale) or 'manifest hashes match'}"
+    )
+    if not ok:
+        failures.append("manuscript.render.manifest")
+    return failures
 
+
+def main(argv: list[str] | None = None) -> int:
+    """Validate the repository manuscript sources and return a shell status."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    script = Path(__file__).resolve()
+    default_root = (
+        script.parents[2]
+        if script.parent.name == "scripts" and script.parent.parent.name == ".github"
+        else script.parents[1]
+    )
+    parser.add_argument("--root", type=Path, default=default_root)
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+    failures, names, _ = validate_sources(root)
+    if (root / "docs" / "manuscript").is_dir():
+        failures.extend(validate_render_manifest(root))
     if failures:
-        print(f"Manuscript validation failed: {', '.join(failures)}", file=sys.stderr)
+        emit(f"Manuscript validation failed: {', '.join(failures)}", error=True)
         return 1
-    print(f"Manuscript validation passed: {len(names)} section(s)")
+    emit(f"Manuscript validation passed: {len(names)} section(s)")
     return 0
 
 
