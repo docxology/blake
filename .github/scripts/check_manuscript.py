@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+# ruff: noqa: INP001
 """Validate docs/manuscript sources for the docxology public-repository standard.
 
 Checks `docs/manuscript/config.yaml`, every listed section, `references.bib`,
@@ -100,7 +100,7 @@ def split_flow_list(inner: str) -> list[str]:
     return items
 
 
-def parse_minimal_yaml(text: str) -> dict[str, object]:
+def parse_minimal_yaml(text: str) -> dict[str, object]:  # noqa: C901, PLR0912, PLR0915
     """Extract files and paper metadata without a YAML dependency."""
     lines = text.splitlines()
     files: object = None
@@ -164,30 +164,30 @@ def load_config(path: Path) -> dict[str, object]:
     if text.lstrip().startswith("{"):
         data = json.loads(text)
         if not isinstance(data, dict):
-            raise ValueError("config must be a mapping")
+            raise TypeError("config must be a mapping")
         return data
     if yaml is None:
         return parse_minimal_yaml(text)
     data = yaml.safe_load(text)
     if not isinstance(data, dict):
-        raise ValueError("config must be a mapping")
+        raise TypeError("config must be a mapping")
     return data
 
 
-def validate_sources(root: Path) -> tuple[list[str], list[str], dict[str, str]]:
+def validate_sources(root: Path) -> tuple[list[str], list[str], dict[str, str]]:  # noqa: C901, PLR0912, PLR0915
     """Validate manuscript sources and return failures, names, and hashes."""
     base = root / "docs" / "manuscript"
     failures: list[str] = []
 
-    def check(name: str, condition: bool, detail: str) -> None:
-        mark = "PASS" if condition else "FAIL"
+    def check(name: str, detail: str, *, ok: bool) -> None:
+        mark = "PASS" if ok else "FAIL"
         emit(f"[{mark}] {name}: {detail}")
-        if not condition:
+        if not ok:
             failures.append(name)
 
-    check("manuscript.dir", base.is_dir(), str(base))
+    check("manuscript.dir", str(base), ok=base.is_dir())
     config_path = base / "config.yaml"
-    check("manuscript.config", config_path.is_file(), str(config_path))
+    check("manuscript.config", str(config_path), ok=config_path.is_file())
     if not config_path.is_file() or not base.is_dir():
         return failures, [], {}
     try:
@@ -199,9 +199,9 @@ def validate_sources(root: Path) -> tuple[list[str], list[str], dict[str, str]]:
         json.JSONDecodeError,
         YAML_ERROR,
     ) as error:
-        check("manuscript.config.parse", False, str(error))
+        check("manuscript.config.parse", str(error), ok=False)
         return failures, [], {}
-    check("manuscript.config.parse", True, f"sha256={sha256(config_path)}")
+    check("manuscript.config.parse", f"sha256={sha256(config_path)}", ok=True)
 
     paper = config.get("paper")
     paper = paper if isinstance(paper, dict) else {}
@@ -215,14 +215,18 @@ def validate_sources(root: Path) -> tuple[list[str], list[str], dict[str, str]]:
     )
     check(
         "manuscript.metadata",
-        metadata_ok,
         f"title={title!r} version={version!r}",
+        ok=metadata_ok,
     )
 
     files = config.get("files")
     names: list[str] = []
     if not isinstance(files, list) or not files:
-        check("manuscript.files", False, "config.yaml: files must be a non-empty list")
+        check(
+            "manuscript.files",
+            "config.yaml: files must be a non-empty list",
+            ok=False,
+        )
     else:
         bad_entries = [
             repr(item)
@@ -231,11 +235,13 @@ def validate_sources(root: Path) -> tuple[list[str], list[str], dict[str, str]]:
         ]
         if bad_entries:
             check(
-                "manuscript.files", False, f"invalid entries: {', '.join(bad_entries)}"
+                "manuscript.files",
+                f"invalid entries: {', '.join(bad_entries)}",
+                ok=False,
             )
         else:
             names = list(files)
-            check("manuscript.files", True, f"{len(names)} section(s)")
+            check("manuscript.files", f"{len(names)} section(s)", ok=True)
 
     base_resolved = base.resolve()
     missing: list[str] = []
@@ -258,31 +264,31 @@ def validate_sources(root: Path) -> tuple[list[str], list[str], dict[str, str]]:
         hashes[name] = sha256(candidate)
     check(
         "manuscript.files.inside",
-        not escaping,
         ", ".join(escaping) or "all sections stay inside docs/manuscript/",
+        ok=not escaping,
     )
     check(
         "manuscript.files.exist",
-        not missing,
         ", ".join(missing) or "all listed sections exist and are non-empty",
+        ok=not missing,
     )
     check(
         "manuscript.placeholders",
-        not placeholders,
         ", ".join(placeholders) or "no unresolved placeholders",
+        ok=not placeholders,
     )
 
     bib_path = base / "references.bib"
     if not bib_path.is_file() or bib_path.stat().st_size == 0:
-        check("manuscript.references", False, str(bib_path))
+        check("manuscript.references", str(bib_path), ok=False)
     else:
         bib_text = bib_path.read_text(encoding="utf-8", errors="replace")
         entries = len(BIB_ENTRY.findall(bib_text))
         plural = "y" if entries == 1 else "ies"
         check(
             "manuscript.references",
-            entries > 0,
             f"{entries} bibliography entr{plural}; sha256={sha256(bib_path)}",
+            ok=entries > 0,
         )
 
     if hashes:
