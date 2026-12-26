@@ -67,12 +67,6 @@ permission.
   output has a method note, denominator, missingness caveat, deterministic seed
   or model version, and a test that catches silent empty-input success.
 
-- [ ] Reproducible CI and release automation. Scope: design a CI profile that
-  runs fast offline tests, fixture corpus generation, release preflight, package
-  manifest checks, and documentation link checks without requiring private local
-  caches. Acceptance: live acquisition remains opt-in, while release blockers
-  are enforced on pull requests.
-
 - [ ] Versioned corpus-target governance. Scope: define how target ledger changes
   are proposed, reviewed, versioned, and explained when categories, aliases,
   expected modalities, or source hints change. Acceptance: a target-ledger diff

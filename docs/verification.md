@@ -6,8 +6,22 @@ The retained 0.5.0 source adds deterministic review planning and blank batch
 custody. Active acquisition, NLP, vision, GUI and recovery capabilities remain.
 The retained 0.4.0 paper/deposit keeps its exact identities in
 [publication.json](../publication.json); this source update creates no new
-package-index, manuscript or Zenodo release. There is no hosted test/lint/type
-workflow; these are local source and installed-artifact qualifications.
+package-index, manuscript or Zenodo release.
+
+## Hosted offline CI profile
+
+`.github/workflows/ci.yml` runs on pull requests, pushes to `main` and manual
+dispatch with SHA-pinned actions. The bounded offline profile installs the
+locked environment (`--extra full --extra dev --extra recovery`), runs the
+fixture-independent pytest selection listed in
+`.github/scripts/ci_source_only_tests.txt` (the clean checkout has no private
+`blake_data/` or retained `analysis_output/`), checks local documentation links
+and release metadata with `.github/scripts/check_docs.py` plus manuscript
+contracts with `.github/scripts/check_manuscript.py`, builds and exercises the
+installed wheel outside the checkout, and runs a quick bundled-fixture corpus
+plus `blake corpus public-release-preflight` with a required `ready` status.
+Live acquisition is never invoked in CI; the full source and installed-artifact
+qualifications below remain local, separate receipts.
 
 | Surface | Actual qualification | Result |
 |---|---|---|

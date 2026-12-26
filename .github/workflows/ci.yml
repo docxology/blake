@@ -10,15 +10,45 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  offline:
+    name: Offline CI profile
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # astral-sh/setup-uv v10.4.2
         with:
-          python-version: '3.12'
-      - name: Run tests
+          python-version: "3.11.17"
+
+      - name: Locked offline environment
+        run: uv sync --locked --extra full --extra dev --extra recovery --python 3.11.17
+
+      # Fixture-independent modules only: private blake_data/ and retained
+      # analysis_output/ fixtures are deliberately absent from a clean checkout.
+      - name: Run fixture-independent tests
+        run: uv run --locked --no-sync python -m pytest -o addopts='' -q $(cat .github/scripts/ci_source_only_tests.txt)
+
+      - name: Check documentation links and release metadata contract
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install pytest pyyaml
-          python -m pytest -q
+          uv run --locked --no-sync python .github/scripts/check_docs.py --root .
+          uv run --locked --no-sync python .github/scripts/check_manuscript.py --root .
+
+      - name: Build and exercise the installed wheel
+        run: |
+          uv build --wheel --out-dir "$RUNNER_TEMP/dist"
+          uv venv --python 3.11.17 "$RUNNER_TEMP/wheel-env"
+          uv pip install --python "$RUNNER_TEMP/wheel-env/bin/python" "$RUNNER_TEMP"/dist/*.whl
+          cd "$RUNNER_TEMP"
+          env -u PYTHONPATH "$RUNNER_TEMP/wheel-env/bin/python" -c "import blake; assert blake.__version__ == '0.7.0'; from blake.cli import main; from blake.methods.intervals import Interval, interval_measure, interval_union; assert interval_measure(interval_union([Interval(start=0, end=3), Interval(start=3, end=5)])) == 5"
+
+      # Quick mode uses the bundled deterministic fixture works and never live
+      # acquisition; the preflight must stay ready for that fixture corpus.
+      - name: Offline fixture corpus and public release preflight
+        run: |
+          temp="$RUNNER_TEMP/blake-ci"
+          uv run --locked --no-sync python -m blake.cli --data-dir "$temp/blake_data" --output-dir "$temp/analysis_output" corpus run --quick --fixture-mode always --skip-viz --skip-export --skip-reports
+          uv run --locked --no-sync python -m blake.cli --data-dir "$temp/blake_data" --output-dir "$temp/analysis_output" corpus public-release-preflight
+          uv run --locked --no-sync python -c "import json, os; report = json.load(open(os.path.join(os.environ['RUNNER_TEMP'], 'blake-ci/analysis_output/reports/public_release_preflight.json'))); assert report['status'] == 'ready' and report['public_release_allowed'], report['blocked_reasons']"
