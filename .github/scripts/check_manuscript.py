@@ -1,10 +1,9 @@
 # ruff: noqa: INP001
 """Validate docs/manuscript sources for the docxology public-repository standard.
 
-Checks `docs/manuscript/config.yaml`, every listed section, `references.bib`,
-unresolved placeholders, and source SHA-256 digests. When
-`output/manuscript/render_manifest.json` exists, verifies its recorded hashes.
-Uses only the Python standard library so it can run in any repository CI.
+Check the configured section order, source digests, and bibliography. Resolve
+quantitative tokens only with verified public deposit values. If a render
+manifest exists, check its recorded hashes. The standard library is sufficient.
 """
 
 from __future__ import annotations
@@ -15,12 +14,15 @@ import json
 import re
 import sys
 from pathlib import Path
+from zipfile import BadZipFile, ZipFile
 
 try:
     import yaml
 except ImportError:  # pragma: no cover - stdlib fallback is exercised in CI
     yaml = None  # type: ignore[assignment]
 
+ARCHIVE_NAME = "Blake-0.5.0-reproduction.zip"
+TOKEN = re.compile(r"\{\{([A-Z][A-Z0-9_]*)\}\}")
 PLACEHOLDER = re.compile(r"\{\{[^{}]+\}\}|<<[A-Z][A-Z0-9_]+>>")
 TOP_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*)\s*:(.*)$")
 BIB_ENTRY = re.compile(r"^@\w+\s*\{", re.MULTILINE)
@@ -281,6 +283,33 @@ def load_config(path: Path) -> dict[str, object]:
     return data
 
 
+def _deposit_inputs(root: Path) -> tuple[list[str], dict[str, str]]:
+    """Read section order and non-empty token values from the verified release."""
+    receipt = json.loads((root / "publication-verification-20261103.json").read_bytes())
+    record = receipt["assets"][ARCHIVE_NAME]
+    with (root / ARCHIVE_NAME).open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != record["sha256"]:
+            raise ValueError("Reproduction archive differs from the release receipt")
+        with ZipFile(stream) as package:
+            prepared = json.loads(package.read("paper/prepared-publication.json"))
+            variables = json.loads(package.read("paper/manuscript_variables.json"))
+    order = prepared["source_order"]
+    if (
+        not isinstance(order, list)
+        or not order
+        or not all(isinstance(name, str) and name for name in order)
+        or len(order) != len(set(order))
+    ):
+        raise ValueError("Invalid deposited source order")
+    if not isinstance(variables, dict):
+        raise ValueError("Invalid deposited variable table")
+    return order, {
+        key: value
+        for key, value in variables.items()
+        if isinstance(value, str) and value.strip()
+    }
+
+
 def validate_sources(root: Path) -> tuple[list[str], list[str], dict[str, str]]:  # noqa: C901, PLR0912, PLR0915
     """Validate manuscript sources and return failures, names, and hashes."""
     base = root / "docs" / "manuscript"
@@ -352,6 +381,18 @@ def validate_sources(root: Path) -> tuple[list[str], list[str], dict[str, str]]:
             names = list(files)
             check("manuscript.files", f"{len(names)} section(s)", ok=True)
 
+    variables: dict[str, str] = {}
+    try:
+        order, variables = _deposit_inputs(root)
+    except (OSError, ValueError, KeyError, TypeError, BadZipFile) as error:
+        check("manuscript.deposit", str(error), ok=False)
+    else:
+        check(
+            "manuscript.files.order",
+            "files must match the deposited source_order",
+            ok=names == order,
+        )
+
     base_resolved = base.resolve()
     missing: list[str] = []
     placeholders: list[str] = []
@@ -368,7 +409,8 @@ def validate_sources(root: Path) -> tuple[list[str], list[str], dict[str, str]]:
             missing.append(name)
             continue
         text = candidate.read_text(encoding="utf-8", errors="replace")
-        if PLACEHOLDER.search(text):
+        resolved = TOKEN.sub(lambda match: variables.get(match[1], match[0]), text)
+        if PLACEHOLDER.search(resolved):
             placeholders.append(name)
         hashes[name] = sha256(candidate)
     check(

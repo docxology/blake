@@ -6,6 +6,7 @@ tests/test_evidence_summary.py
 tests/test_exceptions.py
 tests/test_export_presentations.py
 tests/test_interval_illustration.py
+tests/test_manuscript_config_contract.py
 tests/test_manuscript_template_root.py
 tests/test_metadata.py
 tests/test_metadata_manager_native.py

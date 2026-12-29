@@ -6,10 +6,14 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 from manuscript_tools.render_html_doi import (
     DOI_MARKER,
     PRIOR_HTML_SHA256,
+    _write_release,
     inject_concept_doi,
+    render_epoch,
     strip_concept_doi,
 )
 
@@ -75,3 +79,62 @@ def test_prior_pdf_and_receipt_identity_remain_bound() -> None:
     assert draft["pdf"]["sha256"] == "812e53237b40f808b4502e3dd358cbee5cda7d587e493ba95e41f02c11ad03eb"
     assert receipt["comparison"]["prior_pdf_sha256"] == draft["pdf"]["sha256"]
     assert receipt["comparison"]["prior_html_sha256"] == draft["html"]["prior_sha256"]
+
+
+@pytest.mark.parametrize("slot", ["work", "release"])
+@pytest.mark.parametrize("kind", ["directory", "file", "symlink", "dangling"])
+def test_epoch_refuses_either_occupied_path_before_reading_inputs(
+    tmp_path: Path, slot: str, kind: str
+) -> None:
+    destination = tmp_path / slot
+    sentinel = tmp_path / "kept"
+    sentinel.write_bytes(b"untouched")
+    if kind == "directory":
+        destination.mkdir()
+        sentinel = destination / "index.html"
+        sentinel.write_bytes(b"untouched")
+    elif kind == "file":
+        destination.write_bytes(b"untouched")
+        sentinel = destination
+    else:
+        destination.symlink_to(sentinel if kind == "symlink" else tmp_path / "absent")
+    with pytest.raises(FileExistsError, match="Epoch destination"):
+        render_epoch(
+            tmp_path / "missing.zip", tmp_path, tmp_path / "work", tmp_path / "release"
+        )
+    assert sentinel.read_bytes() == b"untouched"
+    assert destination.is_symlink() == (kind in {"symlink", "dangling"})
+    other = tmp_path / ("release" if slot == "work" else "work")
+    assert not other.exists()
+
+
+@pytest.mark.parametrize("work,release", [("a", "a"), ("a", "a/b"), ("a/b", "a")])
+def test_epoch_rejects_overlapping_paths(
+    tmp_path: Path, work: str, release: str
+) -> None:
+    with pytest.raises(ValueError, match="non-nested"):
+        render_epoch(
+            tmp_path / "missing.zip", tmp_path, tmp_path / work, tmp_path / release
+        )
+    assert not (tmp_path / "a").exists()
+
+
+def test_epoch_rejects_overlap_through_a_parent_symlink(tmp_path: Path) -> None:
+    alias = tmp_path / "alias"
+    alias.symlink_to(tmp_path, target_is_directory=True)
+    with pytest.raises(ValueError, match="non-nested"):
+        render_epoch(
+            tmp_path / "missing.zip", tmp_path, tmp_path / "work", alias / "work/release"
+        )
+    assert not (tmp_path / "work").exists()
+
+
+def test_release_claim_is_exclusive_even_after_preflight(tmp_path: Path) -> None:
+    release = tmp_path / "new" / "edition"
+    _write_release(release, b"prior", b"current", {"epoch": "first"})
+    with pytest.raises(FileExistsError):
+        _write_release(release, b"other prior", b"other current", {"epoch": "second"})
+    assert (release / "prior/index.html").read_bytes() == b"prior"
+    assert (release / "index.html").read_bytes() == b"current"
+    receipt = json.loads((release / "render-receipt.json").read_bytes())
+    assert receipt == {"epoch": "first"}

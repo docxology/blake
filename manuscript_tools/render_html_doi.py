@@ -104,8 +104,30 @@ def verify_archive(archive: Path, expected_sha256: str) -> dict[str, Any]:
     }
 
 
+def _write_release(
+    release_dir: Path, prior: bytes, current: bytes, receipt: dict[str, Any]
+) -> None:
+    """Claim a new release at write time and publish its completion record last."""
+    release_dir.mkdir(parents=True)
+    (release_dir / "prior").mkdir()
+    with (release_dir / "prior/index.html").open("xb") as stream:
+        stream.write(prior)
+    with (release_dir / "index.html").open("xb") as stream:
+        stream.write(current)
+    with (release_dir / "render-receipt.json").open("x", encoding="utf-8") as stream:
+        stream.write(json.dumps(receipt, indent=2) + "\n")
+
+
 def render_epoch(archive: Path, template_root: Path, work_dir: Path, release_dir: Path) -> dict[str, Any]:
     """Extract, render HTML with the pinned template, inject DOI, retain evidence."""
+    for destination in (work_dir, release_dir):
+        if os.path.lexists(destination):
+            raise FileExistsError(f"Epoch destination already exists: {destination}")
+    work = work_dir.resolve()
+    release = release_dir.resolve()
+    if work.is_relative_to(release) or release.is_relative_to(work):
+        raise ValueError("Work and release directories must be non-nested paths")
+
     root = Path(__file__).resolve().parents[1]
     publication = json.loads((root / "publication.json").read_bytes())
     doi = publication["zenodo"]["concept_doi"]
@@ -113,12 +135,11 @@ def render_epoch(archive: Path, template_root: Path, work_dir: Path, release_dir
     archive_record = verify_archive(archive, verification["assets"][ARCHIVE_NAME]["sha256"])
     prior_html = root / PRIOR_HTML
     prior_receipt = root / PRIOR_RECEIPT
-    if not prior_html.is_file() or _sha256_file(prior_html) != PRIOR_HTML_SHA256:
+    prior_bytes = prior_html.read_bytes() if prior_html.is_file() else b""
+    if _sha256_bytes(prior_bytes) != PRIOR_HTML_SHA256:
         raise ValueError("Prior HTML edition is missing or changed")
     if not prior_receipt.is_file():
         raise ValueError("Prior native receipt is missing")
-    if work_dir.exists():
-        shutil.rmtree(work_dir)
     work_dir.mkdir(parents=True)
     with ZipFile(archive) as package:
         package.extractall(work_dir / "archive")
@@ -211,10 +232,6 @@ def render_epoch(archive: Path, template_root: Path, work_dir: Path, release_dir
             raise ValueError("Staged input changed during rendering: " + name)
     pdf_path = stage / "output/pdf/blake_core_combined.pdf"
     prior_pdf_sha = json.loads(prior_receipt.read_bytes())["outputs"]["output/pdf/blake_core_combined.pdf"]
-    release_dir.mkdir(parents=True, exist_ok=True)
-    (release_dir / "prior").mkdir(exist_ok=True)
-    (release_dir / "prior/index.html").write_bytes(prior_html.read_bytes())
-    (release_dir / "index.html").write_bytes(final_bytes)
     pandoc_version = subprocess.check_output([config.pandoc_path, "--version"], text=True).splitlines()[0]
     receipt = {
         "schema_version": 1,
@@ -234,7 +251,10 @@ def render_epoch(archive: Path, template_root: Path, work_dir: Path, release_dir
         "input_hashes_verified": len(staged_inputs),
         "outputs": {
             "index.html": {"bytes": len(final_bytes), "sha256": _sha256_bytes(final_bytes)},
-            "prior/index.html": {"bytes": prior_html.stat().st_size, "sha256": PRIOR_HTML_SHA256},
+            "prior/index.html": {
+                "bytes": len(prior_bytes),
+                "sha256": PRIOR_HTML_SHA256,
+            },
         },
         "concept_doi": {
             "doi": doi,
@@ -258,9 +278,7 @@ def render_epoch(archive: Path, template_root: Path, work_dir: Path, release_dir
         },
         "scope": "HTML bibliographic metadata parity repair in a new epoch; no PDF or scientific/release change",
     }
-    (release_dir / "render-receipt.json").write_text(
-        json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
-    )
+    _write_release(release_dir, prior_bytes, final_bytes, receipt)
     return receipt
 
 
@@ -268,8 +286,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, default=Path(__file__).resolve().parents[1] / ARCHIVE_NAME)
     parser.add_argument("--template-root", type=Path, required=True)
-    parser.add_argument("--work-dir", type=Path, required=True)
-    parser.add_argument("--release-dir", type=Path, required=True)
+    parser.add_argument(
+        "--work-dir", type=Path, required=True, help="Unused work directory"
+    )
+    parser.add_argument(
+        "--release-dir", type=Path, required=True, help="Separate unused release directory"
+    )
     args = parser.parse_args()
     receipt = render_epoch(args.archive, args.template_root, args.work_dir, args.release_dir)
     print(json.dumps(receipt["outputs"], indent=2))

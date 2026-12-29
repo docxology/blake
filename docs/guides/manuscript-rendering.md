@@ -7,7 +7,13 @@ Manuscript sources live in `docs/manuscript/`:
 - sections listed in `files`
 - `figures/` — figure assets or registry
 
-Validate that every listed section exists, is non-empty, and has no unresolved
-placeholders (`{{token}}` or `<<TOKEN>>`). Render the manuscript offline to
-Markdown/HTML (and PDF when Pandoc and XeLaTeX are available), describing the
-rendered outputs with SHA-256 digests in a deterministic manifest.
+Run `python .github/scripts/check_manuscript.py --root .` from the repository
+root with Python 3.11 or newer. The check compares `files` with the published
+archive's section order, hashes every section and checks quantitative tokens
+against the verified deposited variable table. An unknown or empty substitution
+or a remaining placeholder fails validation. The original sources stay intact.
+
+Follow the [reader build](../paper-reproduction.md#build-a-reader-copy-with-the-current-template-pin)
+for strict hydration and native rendering in a fresh output directory.
+The [reproducibility guide](../manuscript/08_reproducibility.md) covers
+separately authorized analytical regeneration and its evidence requirements.

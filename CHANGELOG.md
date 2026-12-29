@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Validate all deposited manuscript sections in reading order and check the
+  authored tokens against the verified public variable table.
+- Restore reader staging with the exact DOI and file-list metadata changes
+  while retaining the deposited configuration for rendering.
+- Refuse existing or overlapping HTML work and release paths and preserve
+  previous attempts.
 
 ## [0.7.0] - 2026-12-26
 

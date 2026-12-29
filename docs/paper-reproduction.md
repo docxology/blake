@@ -46,6 +46,14 @@ responsive article stylesheet, pagination and artifact hashes.
 
 ### Bibliography and archive integrity
 
+The checkout adds the 17 entries of the archive's `source_order` to
+`docs/manuscript/config.yaml` as `files`. It also separates the deposited
+concept DOI from `doi_status` and records the version DOI from the release
+receipt. Reader staging accepts the original configuration or exactly these
+changes. It stages the deposited configuration under the generated ordering
+header. All body, preamble, stylesheet and bibliography comparisons remain
+byte for byte.
+
 The [reader staging script](../manuscript_tools/stage_published_reader.py)
 compares `docs/manuscript/references.bib` byte for byte with
 `paper/docs/manuscript/references.bib` in the release ZIP. Even a comment-only
@@ -98,6 +106,12 @@ the admitted article stylesheet through the pinned framework, preserving print
 dimensions and natural HTML image proportions. No generated TeX is edited by
 the adapter. Native receipts bind the actual template sources, interpreter
 prefixes, staged inputs, writer calls and PDF/HTML bytes.
+
+The separate [HTML DOI renderer](../manuscript_tools/render_html_doi.py)
+requires the retained prior HTML and native receipt under `analysis_output/`.
+Give `--work-dir` and `--release-dir` distinct, unused paths outside one another.
+Existing files, directories and symlinks are refused. Keep partial attempts and
+choose new paths for each retry.
 
 ## Verify the resulting edition
 

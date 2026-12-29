@@ -18,6 +18,38 @@ TOKEN = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 ASSET_TARGET = re.compile(r"(?P<open>\]\(|\b(?:href|src)=\")\.\./\.\./output/")
 
 
+def _verified_support(
+    root: Path, package: ZipFile, order: list[str], version_doi: str
+) -> bytes:
+    """Admit only the deposited support bytes and their exact catalog metadata."""
+    base = root / "docs/manuscript"
+    deposited = package.read("paper/docs/manuscript/config.yaml")
+    current = (base / "config.yaml").read_bytes()
+    if current != deposited:
+        # The deposit stored the concept DOI in doi_status and had no files key.
+        legacy = re.findall(
+            rb'^  doi_status: "(10\.\d{4,9}/[^"\s]+)"$', deposited, re.M
+        )
+        if len(legacy) != 1:
+            raise ValueError("Expected one deposited concept DOI in doi_status")
+        concept = legacy[0].decode("ascii")
+        metadata = (
+            f'  doi: "{concept}"\n'
+            '  doi_status: "published"\n'
+            f'  version_doi: "{version_doi}"'
+        ).encode("ascii")
+        expected = deposited.replace(f'  doi_status: "{concept}"'.encode(), metadata, 1)
+        expected += ("files:\n" + "".join(f"  - {name}\n" for name in order)).encode()
+        if current != expected:
+            raise ValueError(
+                "Current manuscript support differs from deposit: config.yaml"
+            )
+    for name in ("preamble.md", "references.bib", "web.css"):
+        if (base / name).read_bytes() != package.read(f"paper/docs/manuscript/{name}"):
+            raise ValueError(f"Current manuscript support differs from deposit: {name}")
+    return deposited
+
+
 def stage(root: Path, archive: Path, pin: str, template: Path) -> None:
     """Verify the public archive and hydrate the canonical body with deposited values."""
     sys.path.insert(0, str(template.resolve()))
@@ -59,12 +91,9 @@ def stage(root: Path, archive: Path, pin: str, template: Path) -> None:
                     raise ValueError(f"Unresolved manuscript tokens in {name}: {missing}")
                 body[name] = ASSET_TARGET.sub(r"\g<open>../", resolved)
 
-            config = package.read("paper/docs/manuscript/config.yaml")
-            for name in ("config.yaml", "preamble.md", "references.bib", "web.css"):
-                if (root / "docs/manuscript" / name).read_bytes() != package.read(
-                    f"paper/docs/manuscript/{name}"
-                ):
-                    raise ValueError(f"Current manuscript support differs from deposit: {name}")
+            config = _verified_support(
+                root, package, preparation["source_order"], delivery["zenodo"]["doi"]
+            )
 
             manuscript = output / "manuscript"
             manuscript.mkdir(parents=True)
