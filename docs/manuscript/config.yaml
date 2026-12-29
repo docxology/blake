@@ -59,10 +59,20 @@ llm:
   translations:
     enabled: false
 files:
-  - 02_methods.md
-  - 03_results.md
-  - 04_discussion.md
+  - 00_abstract.md
+  - 01_introduction.md
+  - 02_methods_pipeline.md
+  - 03_methods_analysis.md
+  - 04_results_coverage.md
+  - 05_results_text.md
+  - 06_discussion.md
+  - 06a_legal_distribution.md
+  - 07_limitations.md
+  - 08_reproducibility.md
+  - 09_conclusion.md
+  - 10_supplement_evidence_gaps.md
+  - 11_supplement_missing_evidence.md
   - 12_supplement_visual_mosaics.md
   - 13_supplement_rights_matrix.md
+  - 14_supplement_recoverability.md
   - 99_references.md
-  - MANUSCRIPT_STATUS.md
