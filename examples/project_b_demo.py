@@ -31,7 +31,7 @@ async def demo_visualization_system():
     blake_works = BlakeCorpus(data_dir)
     
     # Create visualization integration
-    viz_system = BlakeVisualizationIntegration(blake_works)
+    viz_system = BlakeVizIntegration(blake_works)
     
     print("=" * 60)
     print("PROJECT B: ADVANCED VISUALIZATION AND REPORTING DEMO")
@@ -271,7 +271,7 @@ async def demo_specific_visualizations():
     # Initialize system
     data_dir = Path("./blake_data")
     blake_works = BlakeCorpus(data_dir)
-    viz_system = BlakeVisualizationIntegration(blake_works)
+    viz_system = BlakeVizIntegration(blake_works)
     
     print("\n" + "=" * 60)
     print("DETAILED VISUALIZATION DEMONSTRATIONS")
