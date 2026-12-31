@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Use the current visualization, dashboard and report APIs in the Project B
+  example and report an empty local corpus without claiming success.
+
 - Validate all deposited manuscript sections in reading order and check the
   authored tokens against the verified public variable table.
 - Restore reader staging with the exact DOI and file-list metadata changes
