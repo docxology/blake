@@ -27,6 +27,44 @@ from blake.viz.reports import (
 from blake.viz.integrations.blake_viz_integration import BlakeVizIntegration
 
 
+@pytest.mark.asyncio
+async def test_project_b_empty_corpus(tmp_path):
+    from examples.project_b_demo import (
+        demo_specific_visualizations,
+        demo_visualization_system,
+    )
+
+    assert await demo_visualization_system(tmp_path) == {
+        "status": "no_data",
+        "visualizations_created": 0,
+        "dashboards_created": 0,
+        "reports_generated": 0,
+    }
+    assert await demo_specific_visualizations(tmp_path) == []
+
+
+@pytest.mark.asyncio
+async def test_project_b_local_corpus(tmp_path, sample_work):
+    from blake import BlakeCorpus
+    from examples.project_b_demo import (
+        demo_specific_visualizations,
+        demo_visualization_system,
+    )
+
+    corpus = BlakeCorpus(tmp_path)
+    await corpus.metadata_manager.save_work(sample_work)
+    created = await demo_specific_visualizations(tmp_path)
+    assert "word_cloud" in created
+    assert len(created) == len(set(created))
+    result = await demo_visualization_system(tmp_path)
+    assert result == {
+        "status": "success",
+        "visualizations_created": len(created),
+        "dashboards_created": 3,
+        "reports_generated": 3,
+    }
+
+
 class TestDataProcessor:
     """Test data processor functionality."""
     
