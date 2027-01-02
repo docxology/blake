@@ -15,17 +15,16 @@
 
 ### Installation
 
-The Blake package can be installed using UV (recommended) or pip:
+Blake is not published on PyPI. For work against the current checkout, use the
+[locked source setup](quickstart.md#from-source). To install the tagged v0.7.0
+release, download the wheel from the [GitHub release](https://github.com/docxology/blake/releases/tag/v0.7.0),
+then install it from the download directory:
 
 ```bash
-# Using UV (recommended)
-uv add "blake[full]"
-
-# Using pip
-pip install "blake[full]"
+python -m pip install "./blake-0.7.0-py3-none-any.whl[full]"
 ```
 
-The default installation supports portable methods. These corpus/NLP/vision examples require `full`; HTTP serving adds `api`, and the implemented Streamlit interface adds `gui`. Use the [current locked profile and new-analysis admission contract](verification.md#current-optional-stack-and-analysis-admission) from this checkout. Package-index commands select the version available there, not an implicit current Git revision.
+The default installation supports portable methods. These corpus/NLP/vision examples require `full`; HTTP serving adds `api`, and the implemented Streamlit interface adds `gui`. Use the [current locked profile and new-analysis admission contract](verification.md#current-optional-stack-and-analysis-admission) from this checkout. The release wheel fixes the software version at v0.7.0. Use the source setup for the current Git revision.
 
 Python fragments after the complete introductory workflow assume the same explicit `corpus` instance and an async function or a notebook with top-level await. Synchronous launchers such as `explore()` are named separately. Keep data, outputs, model/cache resources and both Python prefixes in their admitted external workspace.
 
